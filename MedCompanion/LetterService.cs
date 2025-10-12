@@ -162,6 +162,31 @@ CONTRAINTES DE STYLE
         }
 
         /// <summary>
+        /// Valide un brouillon de courrier (change status à "validé")
+        /// </summary>
+        public (bool success, string message) ValidateLetter(string filePath)
+        {
+            try
+            {
+                if (!File.Exists(filePath))
+                    return (false, "Fichier introuvable");
+
+                var content = File.ReadAllText(filePath);
+                
+                // Changer le status
+                content = content.Replace("status: \"brouillon\"", "status: \"validé\"");
+                
+                File.WriteAllText(filePath, content, Encoding.UTF8);
+
+                return (true, "Courrier validé et finalisé");
+            }
+            catch (Exception ex)
+            {
+                return (false, $"Erreur validation: {ex.Message}");
+            }
+        }
+
+        /// <summary>
         /// Export en PDF
         /// </summary>
         public (bool success, string message, string pdfPath) ExportToPdf(string nomComplet, string markdown, string markdownFilePath)

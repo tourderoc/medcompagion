@@ -696,6 +696,18 @@ public partial class MainWindow : Window
 
             if (success)
             {
+                // Si c'est un courrier brouillon → Le finaliser automatiquement
+                bool isLetter = _currentEditingFilePath != null && _currentEditingFilePath.Contains("\\courriers\\");
+                
+                if (isLetter && _currentEditingFilePath != null)
+                {
+                    var (validateSuccess, validateMessage) = _letterService.ValidateLetter(_currentEditingFilePath);
+                    if (validateSuccess)
+                    {
+                        message = "✅ Courrier sauvegardé et finalisé";
+                    }
+                }
+                
                 // Après sauvegarde → Retour en mode lecture seule
                 StructuredNoteText.IsReadOnly = true;
                 StructuredNoteText.Background = new SolidColorBrush(Color.FromRgb(250, 250, 250));
