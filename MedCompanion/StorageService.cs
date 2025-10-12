@@ -102,6 +102,78 @@ namespace MedCompanion
         }
 
         /// <summary>
+        /// Met à jour une note structurée existante (écrase le fichier)
+        /// </summary>
+        public (bool success, string message) UpdateStructuredNote(string filePath, string noteStructuree)
+        {
+            try
+            {
+                if (!File.Exists(filePath))
+                {
+                    return (false, "Le fichier n'existe plus");
+                }
+
+                // Lire le fichier existant pour conserver l'en-tête YAML
+                var existingContent = File.ReadAllText(filePath, Encoding.UTF8);
+                var lines = existingContent.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
+                
+                // Trouver la fin du YAML header (deuxième ---)
+                int yamlEndIndex = -1;
+                int dashCount = 0;
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    if (lines[i].Trim() == "---")
+                    {
+                        dashCount++;
+                        if (dashCount == 2)
+                        {
+                            yamlEndIndex = i;
+                            break;
+                        }
+                    }
+                }
+
+                // Construire le nouveau contenu en gardant le YAML header
+                var content = new StringBuilder();
+                if (yamlEndIndex >= 0)
+                {
+                    // Garder le YAML header existant
+                    for (int i = 0; i <= yamlEndIndex; i++)
+                    {
+                        content.AppendLine(lines[i]);
+                    }
+                }
+                else
+                {
+                    // Pas de YAML header trouvé, en créer un minimal
+                    content.AppendLine("---");
+                    content.AppendLine($"date: \"{DateTime.Now:yyyy-MM-ddTHH:mm}\"");
+                    content.AppendLine("type: \"note-structuree\"");
+                    content.AppendLine("---");
+                }
+                
+                content.AppendLine();
+                content.AppendLine(noteStructuree);
+
+                File.WriteAllText(filePath, content.ToString(), Encoding.UTF8);
+
+                return (true, $"✓ Note mise à jour → {Path.GetFileName(filePath)}");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return (false, "Erreur: Accès refusé. Vérifiez les permissions du fichier.");
+            }
+            catch (IOException ex)
+            {
+                return (false, $"Erreur d'écriture: {ex.Message}");
+            }
+            catch (Exception ex)
+            {
+                return (false, $"Erreur inattendue: {ex.Message}");
+            }
+        }
+
+        /// <summary>
         /// Ouvre le dossier du patient dans l'Explorateur Windows
         /// </summary>
         public (bool success, string message) OpenPatientDirectory(string nomComplet)

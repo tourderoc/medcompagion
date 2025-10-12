@@ -26,6 +26,7 @@ public partial class MainWindow : Window
     private PatientIndexEntry? _selectedPatient;
     private List<PatientIndexEntry> _currentSuggestions = new();
     private int _selectedSuggestionIndex = -1;
+    private string? _currentEditingFilePath;
 
     public MainWindow()
     {
@@ -452,6 +453,9 @@ public partial class MainWindow : Window
             {
                 var content = File.ReadAllText(filePath);
                 
+                // Stocker le fichier en cours d'édition
+                _currentEditingFilePath = filePath;
+                
                 // Charger en mode lecture seule
                 StructuredNoteText.IsReadOnly = true;
                 StructuredNoteText.Background = new SolidColorBrush(Color.FromRgb(250, 250, 250));
@@ -522,6 +526,9 @@ public partial class MainWindow : Window
 
             if (success)
             {
+                // Réinitialiser le fichier en cours (nouvelle note)
+                _currentEditingFilePath = null;
+                
                 // Nouvelle note structurée → Mode édition direct
                 StructuredNoteText.IsReadOnly = false;
                 StructuredNoteText.Background = new SolidColorBrush(Colors.White);
@@ -569,10 +576,35 @@ public partial class MainWindow : Window
 
         try
         {
-            var (success, message, filePath) = _storageService.SaveStructuredNote(
-                _selectedPatient.NomComplet,
-                StructuredNoteText.Text
-            );
+            bool success;
+            string message;
+            
+            // Si on édite un fichier existant → Écraser
+            if (_currentEditingFilePath != null)
+            {
+                (success, message) = _storageService.UpdateStructuredNote(
+                    _currentEditingFilePath,
+                    StructuredNoteText.Text
+                );
+                
+                // Garder le même fichier en édition
+                // _currentEditingFilePath reste inchangé
+            }
+            else
+            {
+                // Sinon → Créer un nouveau fichier
+                string? filePath;
+                (success, message, filePath) = _storageService.SaveStructuredNote(
+                    _selectedPatient.NomComplet,
+                    StructuredNoteText.Text
+                );
+                
+                // Stocker le nouveau fichier pour futures éditions
+                if (success && filePath != null)
+                {
+                    _currentEditingFilePath = filePath;
+                }
+            }
 
             if (success)
             {
