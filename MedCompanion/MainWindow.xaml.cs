@@ -22,11 +22,13 @@ public partial class MainWindow : Window
     private readonly ContextLoader _contextLoader;
     private readonly ParsingService _parsingService;
     private readonly PatientIndexService _patientIndex;
+    private readonly LetterService _letterService;
     
     private PatientIndexEntry? _selectedPatient;
     private List<PatientIndexEntry> _currentSuggestions = new();
     private int _selectedSuggestionIndex = -1;
     private string? _currentEditingFilePath;
+    private string? _currentDraftFilePath;
 
     public MainWindow()
     {
@@ -37,6 +39,7 @@ public partial class MainWindow : Window
         _contextLoader = new ContextLoader(_storageService);
         _parsingService = new ParsingService();
         _patientIndex = new PatientIndexService();
+        _letterService = new LetterService(_openAIService, _contextLoader, _storageService);
         
         // Vérifier la clé API
         if (!_openAIService.IsApiKeyConfigured())
@@ -738,40 +741,80 @@ public partial class MainWindow : Window
             ChatInput.Text = string.Empty;
 
             ChatSendBtn.IsEnabled = false;
-            StatusTextBlock.Text = "⏳ L'IA réfléchit...";
-            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
-
-            var (hasContext, contextText, contextInfo) = _contextLoader.GetContextBundle(
-                _selectedPatient.NomComplet,
-                string.IsNullOrWhiteSpace(StructuredNoteText.Text) ? null : StructuredNoteText.Text
-            );
-
-            string contexte = hasContext ? contextText : string.Empty;
-
-            if (!hasContext)
+            
+            // Détecter si c'est une demande de courrier
+            if (_letterService.IsLetterIntent(question))
             {
-                AddChatMessage("Système", "⚠️ Aucune note disponible. L'IA répondra sans contexte patient.", Colors.Gray);
-            }
-
-            var (success, result) = await _openAIService.ChatAvecContexteAsync(contexte, question);
-
-            if (success)
-            {
-                var reponse = result;
-                if (hasContext)
-                {
-                    reponse += $"\n\n━━━━━━━━━━━━━━━━━━━━━━━━━\n📎 Contexte : {contextInfo}";
-                }
+                StatusTextBlock.Text = "⏳ Génération du courrier...";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
                 
-                AddChatMessage("IA", reponse, Colors.DarkGreen);
-                StatusTextBlock.Text = "✓ Réponse reçue";
-                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+                var (success, markdown, error) = await _letterService.GenerateLetterAsync(_selectedPatient.NomComplet, question);
+                
+                if (success)
+                {
+                    // Afficher le brouillon dans la zone structurée (éditable)
+                    StructuredNoteText.IsReadOnly = false;
+                    StructuredNoteText.Background = new SolidColorBrush(Colors.White);
+                    StructuredNoteText.Text = markdown;
+                    
+                    // Réinitialiser _currentEditingFilePath (nouveau brouillon)
+                    _currentEditingFilePath = null;
+                    _currentDraftFilePath = null;
+                    
+                    // Activer bouton sauvegarder
+                    ModifierNoteButton.Visibility = Visibility.Collapsed;
+                    SupprimerNoteButton.Visibility = Visibility.Collapsed;
+                    ValiderSauvegarderButton.IsEnabled = true;
+                    
+                    AddChatMessage("IA", "📄 Brouillon de courrier généré. Vous pouvez le modifier puis sauvegarder.", Colors.Purple);
+                    StatusTextBlock.Text = "✓ Brouillon généré - Modifier puis sauvegarder";
+                    StatusTextBlock.Foreground = new SolidColorBrush(Colors.Purple);
+                }
+                else
+                {
+                    AddChatMessage("Erreur", $"❌ {error}", Colors.Red);
+                    StatusTextBlock.Text = $"❌ {error}";
+                    StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+                }
             }
             else
             {
-                AddChatMessage("Erreur", result, Colors.Red);
-                StatusTextBlock.Text = $"❌ {result}";
-                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+                // Chat normal
+                StatusTextBlock.Text = "⏳ L'IA réfléchit...";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
+
+                var (hasContext, contextText, contextInfo) = _contextLoader.GetContextBundle(
+                    _selectedPatient.NomComplet,
+                    string.IsNullOrWhiteSpace(StructuredNoteText.Text) ? null : StructuredNoteText.Text
+                );
+
+                string contexte = hasContext ? contextText : string.Empty;
+
+                if (!hasContext)
+                {
+                    AddChatMessage("Système", "⚠️ Aucune note disponible. L'IA répondra sans contexte patient.", Colors.Gray);
+                }
+
+                var (success, result) = await _openAIService.ChatAvecContexteAsync(contexte, question);
+
+                if (success)
+                {
+                    var reponse = result;
+                    if (hasContext)
+                    {
+                        reponse += $"\n\n━━━━━━━━━━━━━━━━━━━━━━━━━\n📎 Contexte : {contextInfo}";
+                    }
+                    
+                    AddChatMessage("IA", reponse, Colors.DarkGreen);
+                    StatusTextBlock.Text = "✓ Réponse reçue";
+                    StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+                }
+                else
+                {
+                    AddChatMessage("Erreur", result, Colors.Red);
+                    StatusTextBlock.Text = $"❌ {result}";
+                    StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+                }
             }
         }
         catch (Exception ex)
