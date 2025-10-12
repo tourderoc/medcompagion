@@ -341,10 +341,14 @@ public partial class MainWindow : Window
         // Charger notes
         RefreshNotesList();
         
-        // Clear search
+        // Clear search et fermer popup
         SearchBox.Text = "";
         SearchPlaceholder.Visibility = Visibility.Visible;
         ValidateBtn.IsEnabled = false;
+        SuggestPopup.IsOpen = false;
+        
+        // Placer le focus sur la zone de note brute pour commencer à travailler
+        RawNoteText.Focus();
         
         StatusTextBlock.Text = $"✓ Dossier chargé: {patient.NomComplet}";
         StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
