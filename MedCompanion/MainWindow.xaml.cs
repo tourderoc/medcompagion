@@ -279,21 +279,21 @@ public partial class MainWindow : Window
             {
                 var (success, message, id, path) = _patientIndex.Upsert(dialog.Result);
                 
-                if (success && id != null)
+                if (success && id != null && path != null)
                 {
-                    // Recharger et sélectionner
-                    Task.Run(async () =>
+                    // Créer PatientIndexEntry directement et charger immédiatement
+                    var newPatient = new PatientIndexEntry
                     {
-                        await _patientIndex.ScanAsync();
-                        Dispatcher.Invoke(() =>
-                        {
-                            var patient = _patientIndex.Search(id, 1).FirstOrDefault();
-                            if (patient != null)
-                            {
-                                LoadPatientAsync(patient);
-                            }
-                        });
-                    });
+                        Id = id,
+                        Prenom = dialog.Result.Prenom,
+                        Nom = dialog.Result.Nom,
+                        Dob = dialog.Result.Dob,
+                        Sexe = dialog.Result.Sexe,
+                        DirectoryPath = path
+                    };
+                    
+                    // Charger le dossier immédiatement
+                    LoadPatientAsync(newPatient);
                 }
                 else
                 {
