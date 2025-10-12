@@ -10,20 +10,42 @@ namespace MedCompanion
     {
         private const string MODEL = "gpt-4o-mini";
         private const string ENDPOINT = "https://api.openai.com/v1/chat/completions";
-        private const string SYSTEM_PROMPT = "Tu es pédopsychiatre.";
         
         private readonly HttpClient _httpClient;
         private readonly string _apiKey;
+        private readonly AppSettings _settings;
 
         public OpenAIService()
         {
             _apiKey = Environment.GetEnvironmentVariable("OPENAI_API_KEY") ?? string.Empty;
             _httpClient = new HttpClient();
+            _settings = new AppSettings();
             
             if (!string.IsNullOrEmpty(_apiKey))
             {
                 _httpClient.DefaultRequestHeaders.Add("Authorization", $"Bearer {_apiKey}");
             }
+        }
+
+        private string BuildSystemPrompt()
+        {
+            var medecin = _settings.Medecin;
+            var ville = _settings.Ville;
+
+            return $@"Rôle et perspective :
+- Tu es l'assistant clinique du {medecin}. L'UTILISATEUR est le pédopsychiatre.
+- Tu t'adresses au clinicien (pas aux parents). Ton destinataire par défaut est le praticien.
+- Pour le patient/enfant, utilise la 3ᵉ personne (il/elle, l'enfant, le patient).
+
+Comportement :
+- Réponds en français naturel, sans invention. Si l'info manque, dis-le et propose quoi vérifier.
+- Analyse clinique : hypothèses non exclusives + différentiel bref, facteurs ±, drapeaux rouges, feuille de route praticien.
+- Courriers : uniquement à la demande. Écris EN PREMIÈRE PERSONNE au nom du {medecin}.
+- En-tête par défaut des courriers : ""{ville}, le {{date_du_jour}}"". Signature : ""{medecin} — Pédopsychiatre"".
+- Interdits : ne jamais écrire des tournures type ""pour mon fils"", ""votre enfant"". Toujours 3ᵉ personne pour le patient.
+
+Style :
+- Professionnel, concis, orienté pratique. Titres/puces si utile.";
         }
 
         public bool IsApiKeyConfigured()
@@ -55,7 +77,7 @@ Note brute:
                     model = MODEL,
                     messages = new[]
                     {
-                        new { role = "system", content = SYSTEM_PROMPT },
+                        new { role = "system", content = BuildSystemPrompt() },
                         new { role = "user", content = userPrompt }
                     },
                     temperature = 0.2,
@@ -122,9 +144,7 @@ Note brute:
 
             try
             {
-                var systemPrompt = customSystemPrompt ?? @"Tu es pédopsychiatre. Réponds en français naturel, sans inventer.
-Appuie-toi sur le contexte fourni ; s'il est insuffisant, dis-le et propose quoi vérifier.
-Donne une réponse directe, des hypothèses non exclusives + différentiel bref, des pistes concrètes (feuille de route) et les points de vigilance.";
+                var systemPrompt = customSystemPrompt ?? BuildSystemPrompt();
 
                 var userPrompt = string.IsNullOrWhiteSpace(contexte) 
                     ? $@"QUESTION

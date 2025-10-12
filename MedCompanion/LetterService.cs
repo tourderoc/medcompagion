@@ -15,12 +15,14 @@ namespace MedCompanion
         private readonly OpenAIService _openAIService;
         private readonly ContextLoader _contextLoader;
         private readonly StorageService _storageService;
+        private readonly AppSettings _settings;
 
         public LetterService(OpenAIService openAIService, ContextLoader contextLoader, StorageService storageService)
         {
             _openAIService = openAIService;
             _contextLoader = contextLoader;
             _storageService = storageService;
+            _settings = new AppSettings();
             
             // Configure QuestPDF License
             QuestPDF.Settings.License = LicenseType.Community;
@@ -59,7 +61,14 @@ namespace MedCompanion
                 // Construire le contexte
                 var (hasContext, contextText, _) = _contextLoader.GetContextBundle(nomComplet, null);
 
-                var systemPrompt = @"Tu es pédopsychiatre. Rédige des courriers professionnels, concis, respectueux, en français.";
+                var medecin = _settings.Medecin;
+                var ville = _settings.Ville;
+                
+                var systemPrompt = $@"Tu es l'assistant du {medecin}, pédopsychiatre.
+- L'UTILISATEUR est le clinicien. Tu rédiges EN PREMIÈRE PERSONNE au nom du {medecin}.
+- Pour le patient/enfant: toujours 3ᵉ personne (il/elle, l'enfant, le patient).
+- INTERDITS: jamais ""votre enfant"", ""mon fils"", ""pour mon fils"". Toujours 3ᵉ personne.
+- Style: professionnel, concis, respectueux.";
 
                 var userPrompt = hasContext
                     ? $@"CONTEXTE (extraits)
@@ -72,10 +81,10 @@ DEMANDE
 
 CONTRAINTES DE STYLE
 ----
-- En-tête : ""Le Pradet, le {DateTime.Now:dd/MM/yyyy}"".
-- Corps clair, 10–14 lignes max.
+- En-tête : ""{ville}, le {DateTime.Now:dd/MM/yyyy}"".
+- Corps clair, 10–14 lignes max, EN PREMIÈRE PERSONNE (je soussigné...).
 - Si ""école/vie scolaire/PAP"" → langage scolaire adapté.
-- Signature : ""Dr. Lassoued Nair — Pédopsychiatre"".
+- Signature : ""{medecin} — Pédopsychiatre"".
 - Ne mets pas de données superflues si le contexte est absent.
 - Format Markdown avec titre et paragraphes."
                     : $@"DEMANDE
@@ -84,9 +93,9 @@ CONTRAINTES DE STYLE
 
 CONTRAINTES DE STYLE
 ----
-- En-tête : ""Le Pradet, le {DateTime.Now:dd/MM/yyyy}"".
-- Corps clair, 10–14 lignes max.
-- Signature : ""Dr. Lassoued Nair — Pédopsychiatre"".
+- En-tête : ""{ville}, le {DateTime.Now:dd/MM/yyyy}"".
+- Corps clair, 10–14 lignes max, EN PREMIÈRE PERSONNE (je soussigné...).
+- Signature : ""{medecin} — Pédopsychiatre"".
 - Format Markdown avec titre et paragraphes.
 - Note: Contexte patient limité, rester général.";
 
