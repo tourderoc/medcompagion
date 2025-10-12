@@ -220,10 +220,14 @@
                     
                     <TextBlock Grid.Row="0" Text="📋 Notes patient" FontSize="14" FontWeight="SemiBold" Foreground="#2C3E50" Margin="0,0,0,12"/>
                     
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer Grid.Row="1" 
+                                  VerticalScrollBarVisibility="Visible"
+                                  HorizontalScrollBarVisibility="Disabled">
                         <ListBox x:Name="NotesList"
                                  BorderThickness="0"
-                                 Background="Transparent">
+                                 Background="Transparent"
+                                 ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                             <ListBox.ItemContainerStyle>
                                 <Style TargetType="ListBoxItem">
                                     <Setter Property="Padding" Value="8"/>
