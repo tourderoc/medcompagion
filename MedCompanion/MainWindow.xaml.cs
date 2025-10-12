@@ -84,6 +84,8 @@ public partial class MainWindow : Window
         OpenPatientFolderBtn.Click += OpenPatientFolderBtn_Click;
         
         NotesList.SelectionChanged += NotesList_SelectionChanged;
+        DraftLettersList.SelectionChanged += DraftLettersList_SelectionChanged;
+        ValidatedLettersList.SelectionChanged += ValidatedLettersList_SelectionChanged;
         StructuredNoteText.TextChanged += StructuredNoteText_TextChanged;
         
         ChatInput.KeyDown += ChatInput_KeyDown;
@@ -826,6 +828,43 @@ public partial class MainWindow : Window
         {
             ChatSendBtn.IsEnabled = true;
         }
+    }
+
+    // ===== COURRIERS =====
+    
+    private void DraftLettersList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (DraftLettersList.SelectedItem != null)
+        {
+            // TODO: Charger brouillon depuis fichier .md dans /courriers/
+            StatusTextBlock.Text = "📝 Brouillon sélectionné (fonctionnalité à implémenter)";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+        }
+    }
+    
+    private void ValidatedLettersList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ValidatedLettersList.SelectedItem != null)
+        {
+            // TODO: Ouvrir fichier .docx validé
+            StatusTextBlock.Text = "✅ Courrier validé sélectionné (fonctionnalité à implémenter)";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+        }
+    }
+    
+    private void RefreshLettersList()
+    {
+        if (_selectedPatient == null)
+        {
+            DraftLettersList.ItemsSource = null;
+            ValidatedLettersList.ItemsSource = null;
+            return;
+        }
+        
+        var (drafts, validated) = _letterService.GetLetters(_selectedPatient.NomComplet);
+        
+        DraftLettersList.ItemsSource = drafts;
+        ValidatedLettersList.ItemsSource = validated;
     }
 
     private void AddChatMessage(string author, string message, Color color)
