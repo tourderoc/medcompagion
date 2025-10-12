@@ -382,12 +382,11 @@
                         <TextBlock Grid.Row="0" Text="Note structurée" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8" Foreground="#2C3E50"/>
                         <Border Grid.Row="1" BorderBrush="#BDC3C7" BorderThickness="1" CornerRadius="6">
                             <TextBox x:Name="StructuredNoteText" 
-                                     IsReadOnly="True"
                                      AcceptsReturn="True" 
                                      TextWrapping="Wrap" 
                                      VerticalScrollBarVisibility="Visible"
                                      HorizontalScrollBarVisibility="Disabled"
-                                     Background="#FAFAFA"
+                                     Background="White"
                                      FontSize="13"
                                      Padding="12"
                                      BorderThickness="0"/>

@@ -80,9 +80,19 @@ public partial class MainWindow : Window
         OpenPatientFolderBtn.Click += OpenPatientFolderBtn_Click;
         
         NotesList.SelectionChanged += NotesList_SelectionChanged;
+        StructuredNoteText.TextChanged += StructuredNoteText_TextChanged;
         
         ChatInput.KeyDown += ChatInput_KeyDown;
         ChatSendBtn.Click += ChatSendBtn_Click;
+    }
+    
+    private void StructuredNoteText_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        // Activer le bouton de sauvegarde si le texte n'est pas vide
+        if (!string.IsNullOrWhiteSpace(StructuredNoteText.Text))
+        {
+            ValiderSauvegarderButton.IsEnabled = true;
+        }
     }
 
     // ===== RECHERCHE PATIENT =====
