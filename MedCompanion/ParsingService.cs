@@ -40,6 +40,40 @@ namespace MedCompanion
             // Nettoyer l'entrée
             var cleanedInput = input.Replace("\r\n", "\n").Replace("\r", "\n").Trim();
             
+            // ESSAYER D'ABORD LE FORMAT EN LIGNE UNIQUE
+            // Format: "Prénom né(e) NOM H/F/M, DD/MM/YYYY (âge optionnel)"
+            var singleLineRegex = new Regex(
+                @"^(.+?)\s+n[eé]\(e\)\s+([A-Z\s]+?)\s+([HFM])\s*,\s*(\d{2}[/-]\d{2}[/-]\d{4})(?:\s*\(([^)]+)\))?\s*$",
+                RegexOptions.IgnoreCase
+            );
+            
+            var singleLineMatch = singleLineRegex.Match(cleanedInput);
+            if (singleLineMatch.Success)
+            {
+                var result = new DoctolibParseResult { Success = true };
+                
+                // Groupe 1: Prénom
+                result.Prenom = CapitalizeFirstLetter(singleLineMatch.Groups[1].Value.Trim());
+                
+                // Groupe 2: Nom
+                result.Nom = singleLineMatch.Groups[2].Value.Trim().ToUpper();
+                
+                // Groupe 3: Sexe (mapper M -> H)
+                var sex = singleLineMatch.Groups[3].Value.ToUpper();
+                result.Sex = (sex == "M") ? "H" : sex;
+                
+                // Groupe 4: Date (normaliser / ou -)
+                result.Dob = singleLineMatch.Groups[4].Value.Replace("-", "/");
+                
+                // Groupe 5: Âge optionnel
+                if (singleLineMatch.Groups[5].Success)
+                {
+                    result.AgeText = singleLineMatch.Groups[5].Value.Trim();
+                }
+                
+                return result;
+            }
+            
             // Supprimer les lignes vides en début et fin
             var lines = cleanedInput.Split('\n');
             int firstNonEmpty = 0;
@@ -77,10 +111,10 @@ namespace MedCompanion
                 return new DoctolibParseResult { Success = false };
             }
 
-            var result = new DoctolibParseResult { Success = true };
+            var multiLineResult = new DoctolibParseResult { Success = true };
 
             // Line 1: Prénom
-            result.Prenom = CapitalizeFirstLetter(relevantLines[0].Trim());
+            multiLineResult.Prenom = CapitalizeFirstLetter(relevantLines[0].Trim());
 
             // Line 2: né(e) NOM (avec variantes: ne(e), née, etc.)
             var line2 = relevantLines[1];
@@ -99,7 +133,7 @@ namespace MedCompanion
                 }
             }
             
-            result.Nom = nomMatch.Groups[1].Value.Trim().ToUpper();
+            multiLineResult.Nom = nomMatch.Groups[1].Value.Trim().ToUpper();
 
             // Line 3: H/F/M, DD/MM/YYYY (âge optionnel)
             if (relevantLines.Length >= 3)
@@ -117,16 +151,16 @@ namespace MedCompanion
                     {
                         sex = "H";
                     }
-                    result.Sex = sex;
+                    multiLineResult.Sex = sex;
                     
                     // Normaliser la date au format DD/MM/YYYY
                     var dateStr = dateMatch.Groups[2].Value.Replace("-", "/");
-                    result.Dob = dateStr;
+                    multiLineResult.Dob = dateStr;
                     
                     // Âge optionnel
                     if (dateMatch.Groups[3].Success)
                     {
-                        result.AgeText = dateMatch.Groups[3].Value.Trim();
+                        multiLineResult.AgeText = dateMatch.Groups[3].Value.Trim();
                     }
                 }
             }
@@ -136,10 +170,10 @@ namespace MedCompanion
             {
                 var remainingLines = new string[relevantLines.Length - 3];
                 Array.Copy(relevantLines, 3, remainingLines, 0, remainingLines.Length);
-                result.RemainingText = string.Join("\n", remainingLines).Trim();
+                multiLineResult.RemainingText = string.Join("\n", remainingLines).Trim();
             }
 
-            return result;
+            return multiLineResult;
         }
 
         /// <summary>
