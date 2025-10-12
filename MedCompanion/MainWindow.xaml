@@ -354,39 +354,45 @@
                     </StackPanel>
                     
                     <!-- Note brute -->
-                    <StackPanel Grid.Row="1">
-                        <TextBlock Text="Note brute" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8" Foreground="#2C3E50"/>
-                        <Border BorderBrush="#BDC3C7" BorderThickness="1" CornerRadius="6">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                <TextBox x:Name="RawNoteText" 
-                                         AcceptsReturn="True" 
-                                         TextWrapping="Wrap" 
-                                         FontSize="13"
-                                         Padding="12"
-                                         BorderThickness="0"
-                                         Background="White"
-                                         MinHeight="150"/>
-                            </ScrollViewer>
+                    <Grid Grid.Row="1">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Text="Note brute" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8" Foreground="#2C3E50"/>
+                        <Border Grid.Row="1" BorderBrush="#BDC3C7" BorderThickness="1" CornerRadius="6">
+                            <TextBox x:Name="RawNoteText" 
+                                     AcceptsReturn="True" 
+                                     TextWrapping="Wrap" 
+                                     VerticalScrollBarVisibility="Visible"
+                                     HorizontalScrollBarVisibility="Disabled"
+                                     FontSize="13"
+                                     Padding="12"
+                                     BorderThickness="0"
+                                     Background="White"/>
                         </Border>
-                    </StackPanel>
+                    </Grid>
                     
                     <!-- Note structurée -->
-                    <StackPanel Grid.Row="3">
-                        <TextBlock Text="Note structurée" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8" Foreground="#2C3E50"/>
-                        <Border BorderBrush="#BDC3C7" BorderThickness="1" CornerRadius="6">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                <TextBox x:Name="StructuredNoteText" 
-                                         IsReadOnly="True"
-                                         AcceptsReturn="True" 
-                                         TextWrapping="Wrap" 
-                                         Background="#FAFAFA"
-                                         FontSize="13"
-                                         Padding="12"
-                                         BorderThickness="0"
-                                         MinHeight="150"/>
-                            </ScrollViewer>
+                    <Grid Grid.Row="3">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Text="Note structurée" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8" Foreground="#2C3E50"/>
+                        <Border Grid.Row="1" BorderBrush="#BDC3C7" BorderThickness="1" CornerRadius="6">
+                            <TextBox x:Name="StructuredNoteText" 
+                                     IsReadOnly="True"
+                                     AcceptsReturn="True" 
+                                     TextWrapping="Wrap" 
+                                     VerticalScrollBarVisibility="Visible"
+                                     HorizontalScrollBarVisibility="Disabled"
+                                     Background="#FAFAFA"
+                                     FontSize="13"
+                                     Padding="12"
+                                     BorderThickness="0"/>
                         </Border>
-                    </StackPanel>
+                    </Grid>
                 </Grid>
             </Border>
             
