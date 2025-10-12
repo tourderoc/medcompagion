@@ -428,8 +428,9 @@ public partial class MainWindow : Window
             PatientSexLabel.Text = patient.Sexe == "H" ? "Homme" : patient.Sexe == "F" ? "Femme" : "";
         }
         
-        // Charger notes
+        // Charger notes et courriers
         RefreshNotesList();
+        RefreshLettersList();
         
         // Clear search et fermer popup
         SearchBox.Text = "";
@@ -836,9 +837,34 @@ public partial class MainWindow : Window
     {
         if (DraftLettersList.SelectedItem != null)
         {
-            // TODO: Charger brouillon depuis fichier .md dans /courriers/
-            StatusTextBlock.Text = "📝 Brouillon sélectionné (fonctionnalité à implémenter)";
-            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+            var letterInfo = (LetterInfo)DraftLettersList.SelectedItem;
+            
+            try
+            {
+                var content = File.ReadAllText(letterInfo.FilePath);
+                
+                // Stocker le fichier en cours d'édition
+                _currentEditingFilePath = letterInfo.FilePath;
+                _currentDraftFilePath = letterInfo.FilePath;
+                
+                // Charger en mode édition (brouillon modifiable)
+                StructuredNoteText.IsReadOnly = false;
+                StructuredNoteText.Background = new SolidColorBrush(Colors.White);
+                StructuredNoteText.Text = content;
+                
+                // Masquer Modifier/Supprimer, activer Sauvegarder
+                ModifierNoteButton.Visibility = Visibility.Collapsed;
+                SupprimerNoteButton.Visibility = Visibility.Collapsed;
+                ValiderSauvegarderButton.IsEnabled = true;
+                
+                StatusTextBlock.Text = $"📝 Brouillon chargé: {letterInfo.Title}";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+            }
+            catch (Exception ex)
+            {
+                StatusTextBlock.Text = $"❌ Erreur lecture: {ex.Message}";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+            }
         }
     }
     
@@ -846,9 +872,25 @@ public partial class MainWindow : Window
     {
         if (ValidatedLettersList.SelectedItem != null)
         {
-            // TODO: Ouvrir fichier .docx validé
-            StatusTextBlock.Text = "✅ Courrier validé sélectionné (fonctionnalité à implémenter)";
-            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+            var letterInfo = (LetterInfo)ValidatedLettersList.SelectedItem;
+            
+            try
+            {
+                // Ouvrir le fichier avec l'application par défaut
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = letterInfo.FilePath,
+                    UseShellExecute = true
+                });
+                
+                StatusTextBlock.Text = $"✅ Ouverture de: {letterInfo.Title}";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+            }
+            catch (Exception ex)
+            {
+                StatusTextBlock.Text = $"❌ Erreur ouverture: {ex.Message}";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+            }
         }
     }
     
