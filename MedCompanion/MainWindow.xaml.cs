@@ -29,6 +29,7 @@ public partial class MainWindow : Window
     private int _selectedSuggestionIndex = -1;
     private string? _currentEditingFilePath;
     private string? _currentDraftFilePath;
+    private bool _isCurrentContentLetter = false;
 
     public MainWindow()
     {
@@ -667,10 +668,24 @@ public partial class MainWindow : Window
             {
                 // Sinon → Créer un nouveau fichier
                 string? filePath;
-                (success, message, filePath) = _storageService.SaveStructuredNote(
-                    _selectedPatient.NomComplet,
-                    StructuredNoteText.Text
-                );
+                
+                // Si c'est un courrier → Utiliser LetterService.SaveDraft
+                if (_isCurrentContentLetter)
+                {
+                    (success, message, filePath) = _letterService.SaveDraft(
+                        _selectedPatient.NomComplet,
+                        StructuredNoteText.Text
+                    );
+                    _isCurrentContentLetter = false; // Réinitialiser le flag
+                }
+                else
+                {
+                    // Note normale → Utiliser StorageService
+                    (success, message, filePath) = _storageService.SaveStructuredNote(
+                        _selectedPatient.NomComplet,
+                        StructuredNoteText.Text
+                    );
+                }
                 
                 // Stocker le nouveau fichier pour futures éditions
                 if (success && filePath != null)
@@ -693,8 +708,9 @@ public partial class MainWindow : Window
                 StatusTextBlock.Text = message;
                 StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
                 
-                // Recharger liste notes
+                // Recharger listes notes ET courriers
                 RefreshNotesList();
+                RefreshLettersList();
             }
             else
             {
@@ -763,6 +779,9 @@ public partial class MainWindow : Window
                     // Réinitialiser _currentEditingFilePath (nouveau brouillon)
                     _currentEditingFilePath = null;
                     _currentDraftFilePath = null;
+                    
+                    // MARQUER COMME COURRIER
+                    _isCurrentContentLetter = true;
                     
                     // Activer bouton sauvegarder
                     ModifierNoteButton.Visibility = Visibility.Collapsed;
