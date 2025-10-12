@@ -317,6 +317,9 @@ public partial class MainWindow : Window
     
     private void LoadPatientAsync(PatientIndexEntry patient)
     {
+        // Réinitialiser l'interface pour le nouveau patient
+        ResetPatientUI();
+        
         _selectedPatient = patient;
         
         // Afficher carte
@@ -345,6 +348,26 @@ public partial class MainWindow : Window
         
         StatusTextBlock.Text = $"✓ Dossier chargé: {patient.NomComplet}";
         StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+    }
+
+    private void ResetPatientUI()
+    {
+        // Vider les champs de texte
+        RawNoteText.Text = string.Empty;
+        StructuredNoteText.Text = string.Empty;
+        ChatInput.Text = string.Empty;
+        
+        // Vider le chat
+        ChatList.Children.Clear();
+        
+        // Vider la liste des notes
+        NotesList.ItemsSource = null;
+        
+        // Désactiver le bouton de sauvegarde
+        ValiderSauvegarderButton.IsEnabled = false;
+        
+        // Message de bienvenue dans le chat pour le nouveau patient
+        AddChatMessage("Système", "💬 Nouvelle conversation démarrée. Posez vos questions sur ce patient.", Colors.Gray);
     }
 
     private void RenderPatientCard(PatientMetadata metadata)
