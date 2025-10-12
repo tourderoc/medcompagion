@@ -318,6 +318,38 @@
                             </Button.Style>
                         </Button>
                         
+                        <Button x:Name="ModifierNoteButton" 
+                                Content="✏️ Modifier la note" 
+                                Height="45"
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Background="#F39C12"
+                                Foreground="White"
+                                BorderThickness="0"
+                                Cursor="Hand"
+                                Margin="0,0,0,8"
+                                Visibility="Collapsed"
+                                Click="ModifierNoteButton_Click">
+                            <Button.Style>
+                                <Style TargetType="Button">
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border Background="{TemplateBinding Background}" CornerRadius="6">
+                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Style.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter Property="Background" Value="#E67E22"/>
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        
                         <Button x:Name="ValiderSauvegarderButton" 
                                 Content="💾 Valider &amp; Sauvegarder" 
                                 Height="45"
@@ -382,11 +414,12 @@
                         <TextBlock Grid.Row="0" Text="Note structurée" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8" Foreground="#2C3E50"/>
                         <Border Grid.Row="1" BorderBrush="#BDC3C7" BorderThickness="1" CornerRadius="6">
                             <TextBox x:Name="StructuredNoteText" 
+                                     IsReadOnly="True"
                                      AcceptsReturn="True" 
                                      TextWrapping="Wrap" 
                                      VerticalScrollBarVisibility="Visible"
                                      HorizontalScrollBarVisibility="Disabled"
-                                     Background="White"
+                                     Background="#FAFAFA"
                                      FontSize="13"
                                      Padding="12"
                                      BorderThickness="0"/>

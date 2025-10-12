@@ -88,11 +88,28 @@ public partial class MainWindow : Window
     
     private void StructuredNoteText_TextChanged(object sender, TextChangedEventArgs e)
     {
-        // Activer le bouton de sauvegarde si le texte n'est pas vide
-        if (!string.IsNullOrWhiteSpace(StructuredNoteText.Text))
+        // Activer le bouton de sauvegarde si le texte n'est pas vide ET en mode édition
+        if (!StructuredNoteText.IsReadOnly && !string.IsNullOrWhiteSpace(StructuredNoteText.Text))
         {
             ValiderSauvegarderButton.IsEnabled = true;
         }
+    }
+    
+    private void ModifierNoteButton_Click(object sender, RoutedEventArgs e)
+    {
+        // Passer en mode édition
+        StructuredNoteText.IsReadOnly = false;
+        StructuredNoteText.Background = new SolidColorBrush(Colors.White);
+        
+        // Masquer bouton Modifier, afficher bouton Sauvegarder
+        ModifierNoteButton.Visibility = Visibility.Collapsed;
+        ValiderSauvegarderButton.IsEnabled = true;
+        
+        // Focus sur la zone
+        StructuredNoteText.Focus();
+        
+        StatusTextBlock.Text = "✏️ Mode édition activé";
+        StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
     }
 
     // ===== RECHERCHE PATIENT =====
@@ -434,7 +451,18 @@ public partial class MainWindow : Window
             try
             {
                 var content = File.ReadAllText(filePath);
+                
+                // Charger en mode lecture seule
+                StructuredNoteText.IsReadOnly = true;
+                StructuredNoteText.Background = new SolidColorBrush(Color.FromRgb(250, 250, 250));
                 StructuredNoteText.Text = content;
+                
+                // Afficher bouton Modifier
+                ModifierNoteButton.Visibility = Visibility.Visible;
+                ValiderSauvegarderButton.IsEnabled = false;
+                
+                StatusTextBlock.Text = "📄 Note chargée (lecture seule)";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
             }
             catch (Exception ex)
             {
@@ -494,10 +522,17 @@ public partial class MainWindow : Window
 
             if (success)
             {
+                // Nouvelle note structurée → Mode édition direct
+                StructuredNoteText.IsReadOnly = false;
+                StructuredNoteText.Background = new SolidColorBrush(Colors.White);
                 StructuredNoteText.Text = result;
+                
+                // Masquer bouton Modifier, activer bouton Sauvegarder
+                ModifierNoteButton.Visibility = Visibility.Collapsed;
+                ValiderSauvegarderButton.IsEnabled = true;
+                
                 StatusTextBlock.Text = "✓ Note structurée avec succès";
                 StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
-                ValiderSauvegarderButton.IsEnabled = true;
             }
             else
             {
@@ -541,9 +576,16 @@ public partial class MainWindow : Window
 
             if (success)
             {
+                // Après sauvegarde → Retour en mode lecture seule
+                StructuredNoteText.IsReadOnly = true;
+                StructuredNoteText.Background = new SolidColorBrush(Color.FromRgb(250, 250, 250));
+                
+                // Afficher bouton Modifier, désactiver bouton Sauvegarder
+                ModifierNoteButton.Visibility = Visibility.Visible;
+                ValiderSauvegarderButton.IsEnabled = false;
+                
                 StatusTextBlock.Text = message;
                 StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
-                ValiderSauvegarderButton.IsEnabled = false;
                 
                 // Recharger liste notes
                 RefreshNotesList();
