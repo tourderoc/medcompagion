@@ -102,8 +102,9 @@ public partial class MainWindow : Window
         StructuredNoteText.IsReadOnly = false;
         StructuredNoteText.Background = new SolidColorBrush(Colors.White);
         
-        // Masquer bouton Modifier, afficher bouton Sauvegarder
+        // Masquer boutons Modifier/Supprimer, afficher bouton Sauvegarder
         ModifierNoteButton.Visibility = Visibility.Collapsed;
+        SupprimerNoteButton.Visibility = Visibility.Collapsed;
         ValiderSauvegarderButton.IsEnabled = true;
         
         // Focus sur la zone
@@ -111,6 +112,62 @@ public partial class MainWindow : Window
         
         StatusTextBlock.Text = "✏️ Mode édition activé";
         StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+    }
+    
+    private void SupprimerNoteButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentEditingFilePath == null)
+        {
+            StatusTextBlock.Text = "⚠️ Aucune note sélectionnée";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+            return;
+        }
+        
+        // Confirmation de suppression
+        var result = MessageBox.Show(
+            $"Êtes-vous sûr de vouloir supprimer cette note ?\n\n{Path.GetFileName(_currentEditingFilePath)}",
+            "Confirmer la suppression",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning
+        );
+        
+        if (result == MessageBoxResult.Yes)
+        {
+            try
+            {
+                var (success, message) = _storageService.DeleteStructuredNote(_currentEditingFilePath);
+                
+                if (success)
+                {
+                    // Réinitialiser l'interface
+                    _currentEditingFilePath = null;
+                    StructuredNoteText.Text = string.Empty;
+                    StructuredNoteText.IsReadOnly = true;
+                    StructuredNoteText.Background = new SolidColorBrush(Color.FromRgb(250, 250, 250));
+                    
+                    // Masquer boutons
+                    ModifierNoteButton.Visibility = Visibility.Collapsed;
+                    SupprimerNoteButton.Visibility = Visibility.Collapsed;
+                    ValiderSauvegarderButton.IsEnabled = false;
+                    
+                    StatusTextBlock.Text = message;
+                    StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+                    
+                    // Recharger liste notes
+                    RefreshNotesList();
+                }
+                else
+                {
+                    StatusTextBlock.Text = $"❌ {message}";
+                    StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+                }
+            }
+            catch (Exception ex)
+            {
+                StatusTextBlock.Text = $"❌ {ex.Message}";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+            }
+        }
     }
 
     // ===== RECHERCHE PATIENT =====
@@ -384,6 +441,9 @@ public partial class MainWindow : Window
 
     private void ResetPatientUI()
     {
+        // Réinitialiser le fichier en cours d'édition
+        _currentEditingFilePath = null;
+        
         // Vider les champs de texte
         RawNoteText.Text = string.Empty;
         StructuredNoteText.Text = string.Empty;
@@ -395,8 +455,14 @@ public partial class MainWindow : Window
         // Vider la liste des notes
         NotesList.ItemsSource = null;
         
-        // Désactiver le bouton de sauvegarde
+        // Réinitialiser les boutons
+        ModifierNoteButton.Visibility = Visibility.Collapsed;
+        SupprimerNoteButton.Visibility = Visibility.Collapsed;
         ValiderSauvegarderButton.IsEnabled = false;
+        
+        // Remettre zone structurée en readonly
+        StructuredNoteText.IsReadOnly = true;
+        StructuredNoteText.Background = new SolidColorBrush(Color.FromRgb(250, 250, 250));
         
         // Message de bienvenue dans le chat pour le nouveau patient
         AddChatMessage("Système", "💬 Nouvelle conversation démarrée. Posez vos questions sur ce patient.", Colors.Gray);
@@ -461,8 +527,9 @@ public partial class MainWindow : Window
                 StructuredNoteText.Background = new SolidColorBrush(Color.FromRgb(250, 250, 250));
                 StructuredNoteText.Text = content;
                 
-                // Afficher bouton Modifier
+                // Afficher boutons Modifier et Supprimer
                 ModifierNoteButton.Visibility = Visibility.Visible;
+                SupprimerNoteButton.Visibility = Visibility.Visible;
                 ValiderSauvegarderButton.IsEnabled = false;
                 
                 StatusTextBlock.Text = "📄 Note chargée (lecture seule)";
@@ -612,8 +679,9 @@ public partial class MainWindow : Window
                 StructuredNoteText.IsReadOnly = true;
                 StructuredNoteText.Background = new SolidColorBrush(Color.FromRgb(250, 250, 250));
                 
-                // Afficher bouton Modifier, désactiver bouton Sauvegarder
+                // Afficher boutons Modifier/Supprimer, désactiver bouton Sauvegarder
                 ModifierNoteButton.Visibility = Visibility.Visible;
+                SupprimerNoteButton.Visibility = Visibility.Visible;
                 ValiderSauvegarderButton.IsEnabled = false;
                 
                 StatusTextBlock.Text = message;

@@ -174,6 +174,35 @@ namespace MedCompanion
         }
 
         /// <summary>
+        /// Supprime une note structurée
+        /// </summary>
+        public (bool success, string message) DeleteStructuredNote(string filePath)
+        {
+            try
+            {
+                if (!File.Exists(filePath))
+                {
+                    return (false, "Le fichier n'existe plus");
+                }
+
+                File.Delete(filePath);
+                return (true, $"✓ Note supprimée → {Path.GetFileName(filePath)}");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return (false, "Erreur: Accès refusé. Vérifiez les permissions du fichier.");
+            }
+            catch (IOException ex)
+            {
+                return (false, $"Erreur de suppression: {ex.Message}");
+            }
+            catch (Exception ex)
+            {
+                return (false, $"Erreur inattendue: {ex.Message}");
+            }
+        }
+
+        /// <summary>
         /// Ouvre le dossier du patient dans l'Explorateur Windows
         /// </summary>
         public (bool success, string message) OpenPatientDirectory(string nomComplet)
