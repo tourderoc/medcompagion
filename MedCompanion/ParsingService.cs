@@ -1,0 +1,204 @@
+using System;
+using System.Globalization;
+using System.Text.RegularExpressions;
+
+namespace MedCompanion
+{
+    /// <summary>
+    /// Service de parsing pour extraire les informations patients depuis différents formats
+    /// </summary>
+    public class ParsingService
+    {
+        /// <summary>
+        /// Résultat du parsing d'un bloc Doctolib
+        /// </summary>
+        public class DoctolibParseResult
+        {
+            public bool Success { get; set; }
+            public string? Prenom { get; set; }
+            public string? Nom { get; set; }
+            public string? Sex { get; set; }
+            public string? Dob { get; set; }
+            public string? AgeText { get; set; }
+            public string? RemainingText { get; set; }
+        }
+
+        /// <summary>
+        /// Parse un bloc de texte au format Doctolib
+        /// Format attendu:
+        /// Line 1: Prénom
+        /// Line 2: né(e) NOM
+        /// Line 3: H/F/M, DD/MM/YYYY (âge optionnel)
+        /// </summary>
+        public DoctolibParseResult ParseDoctolibBlock(string input)
+        {
+            if (string.IsNullOrWhiteSpace(input))
+            {
+                return new DoctolibParseResult { Success = false };
+            }
+
+            // Nettoyer l'entrée
+            var cleanedInput = input.Replace("\r\n", "\n").Replace("\r", "\n").Trim();
+            
+            // Supprimer les lignes vides en début et fin
+            var lines = cleanedInput.Split('\n');
+            int firstNonEmpty = 0;
+            int lastNonEmpty = lines.Length - 1;
+            
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (!string.IsNullOrWhiteSpace(lines[i]))
+                {
+                    firstNonEmpty = i;
+                    break;
+                }
+            }
+            
+            for (int i = lines.Length - 1; i >= 0; i--)
+            {
+                if (!string.IsNullOrWhiteSpace(lines[i]))
+                {
+                    lastNonEmpty = i;
+                    break;
+                }
+            }
+            
+            if (firstNonEmpty > lastNonEmpty)
+            {
+                return new DoctolibParseResult { Success = false };
+            }
+            
+            var relevantLines = new string[lastNonEmpty - firstNonEmpty + 1];
+            Array.Copy(lines, firstNonEmpty, relevantLines, 0, relevantLines.Length);
+
+            // On a besoin d'au moins 2 lignes pour le prénom et nom
+            if (relevantLines.Length < 2)
+            {
+                return new DoctolibParseResult { Success = false };
+            }
+
+            var result = new DoctolibParseResult { Success = true };
+
+            // Line 1: Prénom
+            result.Prenom = CapitalizeFirstLetter(relevantLines[0].Trim());
+
+            // Line 2: né(e) NOM (avec variantes: ne(e), née, etc.)
+            var line2 = relevantLines[1];
+            var nomRegex = new Regex(@"^\s*n[eé]\(e\)\s+(.+?)\s*$", RegexOptions.IgnoreCase);
+            var nomMatch = nomRegex.Match(line2);
+            
+            if (!nomMatch.Success)
+            {
+                // Essayer sans parenthèses: "nee NOM", "née NOM", "ne NOM"
+                var nomRegex2 = new Regex(@"^\s*n[eé]{1,2}\s+(.+?)\s*$", RegexOptions.IgnoreCase);
+                nomMatch = nomRegex2.Match(line2);
+                
+                if (!nomMatch.Success)
+                {
+                    return new DoctolibParseResult { Success = false };
+                }
+            }
+            
+            result.Nom = nomMatch.Groups[1].Value.Trim().ToUpper();
+
+            // Line 3: H/F/M, DD/MM/YYYY (âge optionnel)
+            if (relevantLines.Length >= 3)
+            {
+                var line3 = relevantLines[2];
+                // Regex pour capturer: Sexe, Date (avec / ou -), Âge optionnel
+                var dateRegex = new Regex(@"^\s*([HFM])\s*,\s*(\d{2}[/-]\d{2}[/-]\d{4})(?:\s*\(([^)]+)\))?\s*$", RegexOptions.IgnoreCase);
+                var dateMatch = dateRegex.Match(line3);
+                
+                if (dateMatch.Success)
+                {
+                    var sex = dateMatch.Groups[1].Value.ToUpper();
+                    // Mapper M -> H
+                    if (sex == "M")
+                    {
+                        sex = "H";
+                    }
+                    result.Sex = sex;
+                    
+                    // Normaliser la date au format DD/MM/YYYY
+                    var dateStr = dateMatch.Groups[2].Value.Replace("-", "/");
+                    result.Dob = dateStr;
+                    
+                    // Âge optionnel
+                    if (dateMatch.Groups[3].Success)
+                    {
+                        result.AgeText = dateMatch.Groups[3].Value.Trim();
+                    }
+                }
+            }
+
+            // Collecter le texte restant (lignes après la 3ème)
+            if (relevantLines.Length > 3)
+            {
+                var remainingLines = new string[relevantLines.Length - 3];
+                Array.Copy(relevantLines, 3, remainingLines, 0, remainingLines.Length);
+                result.RemainingText = string.Join("\n", remainingLines).Trim();
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Parse un format simple "Prénom Nom" depuis la barre de saisie
+        /// </summary>
+        public (string? prenom, string? nom) ParseSimpleFormat(string input)
+        {
+            if (string.IsNullOrWhiteSpace(input))
+            {
+                return (null, null);
+            }
+
+            var parts = input.Trim().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            
+            if (parts.Length >= 2)
+            {
+                // Le dernier mot est le nom, le reste est le prénom
+                var prenom = string.Join(" ", parts.Take(parts.Length - 1));
+                var nom = parts.Last();
+                return (CapitalizeFirstLetter(prenom), nom.ToUpper());
+            }
+            
+            // Si un seul mot, on considère que c'est le nom
+            if (parts.Length == 1)
+            {
+                return (null, parts[0].ToUpper());
+            }
+
+            return (null, null);
+        }
+
+        /// <summary>
+        /// Met en majuscule la première lettre de chaque mot
+        /// </summary>
+        private string CapitalizeFirstLetter(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return text;
+            }
+
+            var words = text.Split(new[] { ' ', '-' }, StringSplitOptions.RemoveEmptyEntries);
+            var capitalizedWords = new string[words.Length];
+            
+            for (int i = 0; i < words.Length; i++)
+            {
+                var word = words[i];
+                if (word.Length > 0)
+                {
+                    capitalizedWords[i] = char.ToUpper(word[0]) + (word.Length > 1 ? word.Substring(1).ToLower() : "");
+                }
+            }
+            
+            // Reconstruire en préservant les séparateurs d'origine
+            if (text.Contains('-'))
+            {
+                return string.Join("-", capitalizedWords);
+            }
+            return string.Join(" ", capitalizedWords);
+        }
+    }
+}
