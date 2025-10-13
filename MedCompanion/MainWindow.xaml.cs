@@ -985,6 +985,9 @@ public partial class MainWindow : Window
                 
                 StatusTextBlock.Text = "✅ Courrier supprimé";
                 StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+                
+                // Recharger liste courriers
+                RefreshLettersList();
             }
             catch (Exception ex)
             {
