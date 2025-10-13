@@ -573,10 +573,71 @@
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="*"/>
+                                    <RowDefinition Height="10"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="2*"/>
                                 </Grid.RowDefinitions>
                                 
+                                <!-- Liste des courriers -->
+                                <Grid Grid.Row="0">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                    </Grid.RowDefinitions>
+                                    
+                                    <TextBlock Grid.Row="0" Text="📋 Courriers sauvegardés" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,8" Foreground="#2C3E50"/>
+                                    
+                                    <Border Grid.Row="1" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="6" MaxHeight="200">
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                            <ListBox x:Name="LettersList"
+                                                     BorderThickness="0"
+                                                     Background="Transparent"
+                                                     ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                                <ListBox.ItemContainerStyle>
+                                                    <Style TargetType="ListBoxItem">
+                                                        <Setter Property="Padding" Value="8"/>
+                                                        <Setter Property="Margin" Value="2"/>
+                                                        <Setter Property="Template">
+                                                            <Setter.Value>
+                                                                <ControlTemplate TargetType="ListBoxItem">
+                                                                    <Border x:Name="Border" 
+                                                                            Background="{TemplateBinding Background}" 
+                                                                            Padding="{TemplateBinding Padding}"
+                                                                            BorderBrush="#E0E0E0"
+                                                                            BorderThickness="1"
+                                                                            CornerRadius="6">
+                                                                        <ContentPresenter/>
+                                                                    </Border>
+                                                                    <ControlTemplate.Triggers>
+                                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                                            <Setter TargetName="Border" Property="Background" Value="#F5F5F5"/>
+                                                                        </Trigger>
+                                                                        <Trigger Property="IsSelected" Value="True">
+                                                                            <Setter TargetName="Border" Property="Background" Value="#E3F2FD"/>
+                                                                            <Setter TargetName="Border" Property="BorderBrush" Value="#90CAF9"/>
+                                                                        </Trigger>
+                                                                    </ControlTemplate.Triggers>
+                                                                </ControlTemplate>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                    </Style>
+                                                </ListBox.ItemContainerStyle>
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding DateLabel}" FontSize="10" FontWeight="SemiBold" Foreground="#3498DB"/>
+                                                            <TextBlock Text="{Binding Preview}" FontSize="9" Foreground="#7F8C8D" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                        </ScrollViewer>
+                                    </Border>
+                                </Grid>
+                                
                                 <!-- Boutons actions courriers -->
-                                <StackPanel Grid.Row="0" Margin="0,0,0,15">
+                                <StackPanel Grid.Row="3" Margin="0,0,0,15">
                                     <Grid Margin="0,0,0,8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
@@ -682,7 +743,7 @@
                                 </StackPanel>
                                 
                                 <!-- Zone édition courrier -->
-                                <Border Grid.Row="1" BorderBrush="#BDC3C7" BorderThickness="1" CornerRadius="6">
+                                <Border Grid.Row="4" BorderBrush="#BDC3C7" BorderThickness="1" CornerRadius="6">
                                     <TextBox x:Name="LetterEditText" 
                                              IsReadOnly="True"
                                              AcceptsReturn="True" 

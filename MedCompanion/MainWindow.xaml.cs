@@ -86,6 +86,8 @@ public partial class MainWindow : Window
         NotesList.SelectionChanged += NotesList_SelectionChanged;
         StructuredNoteText.TextChanged += StructuredNoteText_TextChanged;
         
+        LettersList.SelectionChanged += LettersList_SelectionChanged;
+        
         ChatInput.KeyDown += ChatInput_KeyDown;
         ChatSendBtn.Click += ChatSendBtn_Click;
         
@@ -431,8 +433,9 @@ public partial class MainWindow : Window
             PatientSexLabel.Text = patient.Sexe == "H" ? "Homme" : patient.Sexe == "F" ? "Femme" : "";
         }
         
-        // Charger notes
+        // Charger notes et courriers
         RefreshNotesList();
+        RefreshLettersList();
         
         // Clear search et fermer popup
         SearchBox.Text = "";
@@ -861,6 +864,65 @@ public partial class MainWindow : Window
         }
     }
 
+    // ===== COURRIERS =====
+    
+    private void RefreshLettersList()
+    {
+        if (_selectedPatient == null)
+        {
+            LettersList.ItemsSource = null;
+            return;
+        }
+        
+        // Récupérer tous les courriers (brouillons + validés)
+        var (drafts, validated) = _letterService.GetLetters(_selectedPatient.NomComplet);
+        var allLetters = drafts.Concat(validated).OrderByDescending(l => l.Date).ToList();
+        
+        var letterItems = allLetters.Select(l => new {
+            DateLabel = l.Date.ToString("dd/MM/yyyy HH:mm"),
+            Preview = l.Title,
+            FilePath = l.FilePath
+        }).ToList();
+        
+        LettersList.ItemsSource = letterItems;
+    }
+    
+    private void LettersList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (LettersList.SelectedItem != null)
+        {
+            var item = LettersList.SelectedItem;
+            var filePathProp = item.GetType().GetProperty("FilePath");
+            var filePath = (string)filePathProp!.GetValue(item)!;
+            
+            try
+            {
+                var content = File.ReadAllText(filePath);
+                
+                // Stocker le fichier en cours d'édition
+                _currentEditingFilePath = filePath;
+                
+                // Charger en mode lecture seule
+                LetterEditText.IsReadOnly = true;
+                LetterEditText.Background = new SolidColorBrush(Color.FromRgb(250, 250, 250));
+                LetterEditText.Text = content;
+                
+                // Afficher boutons Modifier et Supprimer
+                ModifierLetterButton.Visibility = Visibility.Visible;
+                SupprimerLetterButton.Visibility = Visibility.Visible;
+                SauvegarderLetterButton.IsEnabled = false;
+                
+                StatusTextBlock.Text = "📄 Courrier chargé (lecture seule)";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
+            }
+            catch (Exception ex)
+            {
+                StatusTextBlock.Text = $"❌ Erreur lecture: {ex.Message}";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+            }
+        }
+    }
+    
     // ===== HANDLERS COURRIERS DÉDIÉS =====
     
     private void LetterEditText_TextChanged(object sender, TextChangedEventArgs e)
@@ -985,6 +1047,9 @@ public partial class MainWindow : Window
             ModifierLetterButton.Visibility = Visibility.Visible;
             SupprimerLetterButton.Visibility = Visibility.Visible;
             SauvegarderLetterButton.IsEnabled = false;
+            
+            // Recharger liste courriers
+            RefreshLettersList();
         }
         catch (Exception ex)
         {
