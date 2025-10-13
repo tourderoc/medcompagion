@@ -91,6 +91,11 @@ public partial class MainWindow : Window
         
         ChatInput.KeyDown += ChatInput_KeyDown;
         ChatSendBtn.Click += ChatSendBtn_Click;
+        
+        LetterEditText.TextChanged += LetterEditText_TextChanged;
+        ModifierLetterButton.Click += ModifierLetterButton_Click;
+        SupprimerLetterButton.Click += SupprimerLetterButton_Click;
+        SauvegarderLetterButton.Click += SauvegarderLetterButton_Click;
     }
     
     private void StructuredNoteText_TextChanged(object sender, TextChangedEventArgs e)
@@ -878,15 +883,18 @@ public partial class MainWindow : Window
                 _currentEditingFilePath = letterInfo.FilePath;
                 _currentDraftFilePath = letterInfo.FilePath;
                 
-                // Charger en mode édition (brouillon modifiable)
-                StructuredNoteText.IsReadOnly = false;
-                StructuredNoteText.Background = new SolidColorBrush(Colors.White);
-                StructuredNoteText.Text = content;
+                // Basculer vers l'onglet Courriers
+                AssistantTabControl.SelectedIndex = 1;
+                
+                // Charger dans la zone dédiée courrier en mode édition
+                LetterEditText.IsReadOnly = false;
+                LetterEditText.Background = new SolidColorBrush(Colors.White);
+                LetterEditText.Text = content;
                 
                 // Masquer Modifier/Supprimer, activer Sauvegarder
-                ModifierNoteButton.Visibility = Visibility.Collapsed;
-                SupprimerNoteButton.Visibility = Visibility.Collapsed;
-                ValiderSauvegarderButton.IsEnabled = true;
+                ModifierLetterButton.Visibility = Visibility.Collapsed;
+                SupprimerLetterButton.Visibility = Visibility.Collapsed;
+                SauvegarderLetterButton.IsEnabled = true;
                 
                 StatusTextBlock.Text = $"📝 Brouillon chargé: {letterInfo.Title}";
                 StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
@@ -938,6 +946,121 @@ public partial class MainWindow : Window
         
         DraftLettersList.ItemsSource = drafts;
         ValidatedLettersList.ItemsSource = validated;
+    }
+    
+    // ===== HANDLERS COURRIERS DÉDIÉS =====
+    
+    private void LetterEditText_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        // Activer sauvegarde si texte modifié en mode édition
+        if (!LetterEditText.IsReadOnly && !string.IsNullOrWhiteSpace(LetterEditText.Text))
+        {
+            SauvegarderLetterButton.IsEnabled = true;
+        }
+    }
+    
+    private void ModifierLetterButton_Click(object sender, RoutedEventArgs e)
+    {
+        // Passer en mode édition
+        LetterEditText.IsReadOnly = false;
+        LetterEditText.Background = new SolidColorBrush(Colors.White);
+        
+        // Masquer Modifier/Supprimer, activer Sauvegarder
+        ModifierLetterButton.Visibility = Visibility.Collapsed;
+        SupprimerLetterButton.Visibility = Visibility.Collapsed;
+        SauvegarderLetterButton.IsEnabled = true;
+        
+        LetterEditText.Focus();
+        
+        StatusTextBlock.Text = "✏️ Édition courrier activée";
+        StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+    }
+    
+    private void SupprimerLetterButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentEditingFilePath == null)
+        {
+            StatusTextBlock.Text = "⚠️ Aucun courrier sélectionné";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+            return;
+        }
+        
+        var result = MessageBox.Show(
+            $"Êtes-vous sûr de vouloir supprimer ce courrier ?\n\n{Path.GetFileName(_currentEditingFilePath)}",
+            "Confirmer la suppression",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning
+        );
+        
+        if (result == MessageBoxResult.Yes)
+        {
+            try
+            {
+                File.Delete(_currentEditingFilePath);
+                
+                // Réinitialiser interface courrier
+                _currentEditingFilePath = null;
+                LetterEditText.Text = string.Empty;
+                LetterEditText.IsReadOnly = true;
+                LetterEditText.Background = new SolidColorBrush(Color.FromRgb(250, 250, 250));
+                
+                ModifierLetterButton.Visibility = Visibility.Collapsed;
+                SupprimerLetterButton.Visibility = Visibility.Collapsed;
+                SauvegarderLetterButton.IsEnabled = false;
+                
+                StatusTextBlock.Text = "✅ Courrier supprimé";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+                
+                RefreshLettersList();
+            }
+            catch (Exception ex)
+            {
+                StatusTextBlock.Text = $"❌ Erreur: {ex.Message}";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+            }
+        }
+    }
+    
+    private void SauvegarderLetterButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedPatient == null || string.IsNullOrWhiteSpace(LetterEditText.Text))
+        {
+            StatusTextBlock.Text = "⚠️ Rien à sauvegarder";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+            return;
+        }
+        
+        try
+        {
+            if (_currentEditingFilePath != null)
+            {
+                // Mise à jour fichier existant
+                var content = File.ReadAllText(_currentEditingFilePath);
+                content = content.Replace("status: \"brouillon\"", "status: \"brouillon\""); // Garder brouillon
+                File.WriteAllText(_currentEditingFilePath, LetterEditText.Text);
+                
+                // Finaliser
+                var (success, message) = _letterService.ValidateLetter(_currentEditingFilePath);
+                
+                StatusTextBlock.Text = success ? "✅ Courrier sauvegardé et finalisé" : $"⚠️ {message}";
+                StatusTextBlock.Foreground = new SolidColorBrush(success ? Colors.Green : Colors.Orange);
+            }
+            
+            // Retour mode lecture
+            LetterEditText.IsReadOnly = true;
+            LetterEditText.Background = new SolidColorBrush(Color.FromRgb(250, 250, 250));
+            
+            ModifierLetterButton.Visibility = Visibility.Visible;
+            SupprimerLetterButton.Visibility = Visibility.Visible;
+            SauvegarderLetterButton.IsEnabled = false;
+            
+            RefreshLettersList();
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"❌ {ex.Message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+        }
     }
 
     private void AddChatMessage(string author, string message, Color color)
