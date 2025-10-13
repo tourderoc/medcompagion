@@ -28,7 +28,6 @@ public partial class MainWindow : Window
     private List<PatientIndexEntry> _currentSuggestions = new();
     private int _selectedSuggestionIndex = -1;
     private string? _currentEditingFilePath;
-    private string? _currentDraftFilePath;
     private bool _isCurrentContentLetter = false;
 
     public MainWindow()
@@ -85,8 +84,6 @@ public partial class MainWindow : Window
         OpenPatientFolderBtn.Click += OpenPatientFolderBtn_Click;
         
         NotesList.SelectionChanged += NotesList_SelectionChanged;
-        DraftLettersList.SelectionChanged += DraftLettersList_SelectionChanged;
-        ValidatedLettersList.SelectionChanged += ValidatedLettersList_SelectionChanged;
         StructuredNoteText.TextChanged += StructuredNoteText_TextChanged;
         
         ChatInput.KeyDown += ChatInput_KeyDown;
@@ -434,9 +431,8 @@ public partial class MainWindow : Window
             PatientSexLabel.Text = patient.Sexe == "H" ? "Homme" : patient.Sexe == "F" ? "Femme" : "";
         }
         
-        // Charger notes et courriers
+        // Charger notes
         RefreshNotesList();
-        RefreshLettersList();
         
         // Clear search et fermer popup
         SearchBox.Text = "";
@@ -725,9 +721,8 @@ public partial class MainWindow : Window
                 StatusTextBlock.Text = message;
                 StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
                 
-                // Recharger listes notes ET courriers
+                // Recharger liste notes
                 RefreshNotesList();
-                RefreshLettersList();
             }
             else
             {
@@ -788,25 +783,24 @@ public partial class MainWindow : Window
                 
                 if (success)
                 {
-                    // Afficher le brouillon dans la zone structurée (éditable)
-                    StructuredNoteText.IsReadOnly = false;
-                    StructuredNoteText.Background = new SolidColorBrush(Colors.White);
-                    StructuredNoteText.Text = markdown;
+                    // Basculer vers l'onglet Courriers
+                    AssistantTabControl.SelectedIndex = 1;
+                    
+                    // Afficher le brouillon dans la zone courrier dédiée (éditable)
+                    LetterEditText.IsReadOnly = false;
+                    LetterEditText.Background = new SolidColorBrush(Colors.White);
+                    LetterEditText.Text = markdown;
                     
                     // Réinitialiser _currentEditingFilePath (nouveau brouillon)
                     _currentEditingFilePath = null;
-                    _currentDraftFilePath = null;
                     
-                    // MARQUER COMME COURRIER
-                    _isCurrentContentLetter = true;
+                    // Activer bouton sauvegarder courrier
+                    ModifierLetterButton.Visibility = Visibility.Collapsed;
+                    SupprimerLetterButton.Visibility = Visibility.Collapsed;
+                    SauvegarderLetterButton.IsEnabled = true;
                     
-                    // Activer bouton sauvegarder
-                    ModifierNoteButton.Visibility = Visibility.Collapsed;
-                    SupprimerNoteButton.Visibility = Visibility.Collapsed;
-                    ValiderSauvegarderButton.IsEnabled = true;
-                    
-                    AddChatMessage("IA", "📄 Brouillon de courrier généré. Vous pouvez le modifier puis sauvegarder.", Colors.Purple);
-                    StatusTextBlock.Text = "✓ Brouillon généré - Modifier puis sauvegarder";
+                    AddChatMessage("IA", "📄 Brouillon de courrier généré dans l'onglet Courriers. Vous pouvez le modifier puis sauvegarder.", Colors.Purple);
+                    StatusTextBlock.Text = "✓ Brouillon généré dans onglet Courriers";
                     StatusTextBlock.Foreground = new SolidColorBrush(Colors.Purple);
                 }
                 else
@@ -867,87 +861,6 @@ public partial class MainWindow : Window
         }
     }
 
-    // ===== COURRIERS =====
-    
-    private void DraftLettersList_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (DraftLettersList.SelectedItem != null)
-        {
-            var letterInfo = (LetterInfo)DraftLettersList.SelectedItem;
-            
-            try
-            {
-                var content = File.ReadAllText(letterInfo.FilePath);
-                
-                // Stocker le fichier en cours d'édition
-                _currentEditingFilePath = letterInfo.FilePath;
-                _currentDraftFilePath = letterInfo.FilePath;
-                
-                // Basculer vers l'onglet Courriers
-                AssistantTabControl.SelectedIndex = 1;
-                
-                // Charger dans la zone dédiée courrier en mode édition
-                LetterEditText.IsReadOnly = false;
-                LetterEditText.Background = new SolidColorBrush(Colors.White);
-                LetterEditText.Text = content;
-                
-                // Masquer Modifier/Supprimer, activer Sauvegarder
-                ModifierLetterButton.Visibility = Visibility.Collapsed;
-                SupprimerLetterButton.Visibility = Visibility.Collapsed;
-                SauvegarderLetterButton.IsEnabled = true;
-                
-                StatusTextBlock.Text = $"📝 Brouillon chargé: {letterInfo.Title}";
-                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
-            }
-            catch (Exception ex)
-            {
-                StatusTextBlock.Text = $"❌ Erreur lecture: {ex.Message}";
-                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
-            }
-        }
-    }
-    
-    private void ValidatedLettersList_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (ValidatedLettersList.SelectedItem != null)
-        {
-            var letterInfo = (LetterInfo)ValidatedLettersList.SelectedItem;
-            
-            try
-            {
-                // Ouvrir le fichier avec l'application par défaut
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = letterInfo.FilePath,
-                    UseShellExecute = true
-                });
-                
-                StatusTextBlock.Text = $"✅ Ouverture de: {letterInfo.Title}";
-                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
-            }
-            catch (Exception ex)
-            {
-                StatusTextBlock.Text = $"❌ Erreur ouverture: {ex.Message}";
-                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
-            }
-        }
-    }
-    
-    private void RefreshLettersList()
-    {
-        if (_selectedPatient == null)
-        {
-            DraftLettersList.ItemsSource = null;
-            ValidatedLettersList.ItemsSource = null;
-            return;
-        }
-        
-        var (drafts, validated) = _letterService.GetLetters(_selectedPatient.NomComplet);
-        
-        DraftLettersList.ItemsSource = drafts;
-        ValidatedLettersList.ItemsSource = validated;
-    }
-    
     // ===== HANDLERS COURRIERS DÉDIÉS =====
     
     private void LetterEditText_TextChanged(object sender, TextChangedEventArgs e)
@@ -1010,8 +923,6 @@ public partial class MainWindow : Window
                 
                 StatusTextBlock.Text = "✅ Courrier supprimé";
                 StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
-                
-                RefreshLettersList();
             }
             catch (Exception ex)
             {
@@ -1032,19 +943,40 @@ public partial class MainWindow : Window
         
         try
         {
+            bool success;
+            string message;
+            
             if (_currentEditingFilePath != null)
             {
                 // Mise à jour fichier existant
-                var content = File.ReadAllText(_currentEditingFilePath);
-                content = content.Replace("status: \"brouillon\"", "status: \"brouillon\""); // Garder brouillon
                 File.WriteAllText(_currentEditingFilePath, LetterEditText.Text);
                 
                 // Finaliser
-                var (success, message) = _letterService.ValidateLetter(_currentEditingFilePath);
-                
-                StatusTextBlock.Text = success ? "✅ Courrier sauvegardé et finalisé" : $"⚠️ {message}";
-                StatusTextBlock.Foreground = new SolidColorBrush(success ? Colors.Green : Colors.Orange);
+                (success, message) = _letterService.ValidateLetter(_currentEditingFilePath);
             }
+            else
+            {
+                // Nouveau brouillon → Sauvegarder puis finaliser
+                string? filePath;
+                (success, message, filePath) = _letterService.SaveDraft(
+                    _selectedPatient.NomComplet,
+                    LetterEditText.Text
+                );
+                
+                if (success && filePath != null)
+                {
+                    _currentEditingFilePath = filePath;
+                    // Finaliser immédiatement
+                    var (validateSuccess, validateMessage) = _letterService.ValidateLetter(filePath);
+                    if (validateSuccess)
+                    {
+                        message = "✅ Courrier sauvegardé et finalisé";
+                    }
+                }
+            }
+            
+            StatusTextBlock.Text = success ? message : $"⚠️ {message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(success ? Colors.Green : Colors.Orange);
             
             // Retour mode lecture
             LetterEditText.IsReadOnly = true;
@@ -1053,8 +985,6 @@ public partial class MainWindow : Window
             ModifierLetterButton.Visibility = Visibility.Visible;
             SupprimerLetterButton.Visibility = Visibility.Visible;
             SauvegarderLetterButton.IsEnabled = false;
-            
-            RefreshLettersList();
         }
         catch (Exception ex)
         {
