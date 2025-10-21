@@ -1762,6 +1762,40 @@
                                                   VerticalAlignment="Center"/>
                                         
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <Button x:Name="DeleteSynthesisBtn"
+                                                    Content="🗑️ Supprimer"
+                                                    Height="28"
+                                                    Padding="10,0"
+                                                    FontSize="12"
+                                                    FontWeight="SemiBold"
+                                                    Background="#E74C3C"
+                                                    Foreground="White"
+                                                    BorderThickness="0"
+                                                    Cursor="Hand"
+                                                    Click="DeleteSynthesisBtn_Click"
+                                                    ToolTip="Supprimer la synthèse"
+                                                    Margin="0,0,8,0"
+                                                    Visibility="Collapsed">
+                                                <Button.Style>
+                                                    <Style TargetType="Button">
+                                                        <Setter Property="Template">
+                                                            <Setter.Value>
+                                                                <ControlTemplate TargetType="Button">
+                                                                    <Border Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                    </Border>
+                                                                </ControlTemplate>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                        <Style.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter Property="Background" Value="#C0392B"/>
+                                                            </Trigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                            
                                             <Button x:Name="SaveSynthesisBtn"
                                                     Content="💾 Enregistrer"
                                                     Height="28"

@@ -3493,6 +3493,7 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
     private List<PatientDocument> _allDocuments = new();
     private string _currentDocumentFilter = "all";
     private PatientDocument? _currentSynthesizedDocument;
+    private string? _currentSynthesisPath;
     
     /// <summary>
     /// Charge tous les documents du patient dans l'onglet Documents intégré
@@ -3731,7 +3732,7 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         }
     }
     
-    private void DocumentsDataGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private async void DocumentsDataGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         var isDocumentSelected = DocumentsDataGrid.SelectedItem != null;
         
@@ -3740,10 +3741,90 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
             DeleteDocumentButton.IsEnabled = isDocumentSelected;
         }
         
-        if (DocSynthesisButton != null)
+        // Reset de l'aperçu et des boutons lors du changement de sélection
+        if (isDocumentSelected && DocumentsDataGrid.SelectedItem is PatientDocument selectedDocument)
         {
-            DocSynthesisButton.IsEnabled = isDocumentSelected;
+            await UpdateDocumentSynthesisState(selectedDocument);
         }
+        else
+        {
+            // Aucun document sélectionné → Reset complet
+            ResetSynthesisPreview();
+            if (DocSynthesisButton != null)
+            {
+                DocSynthesisButton.IsEnabled = false;
+            }
+        }
+    }
+    
+    /// <summary>
+    /// Met à jour l'état de la zone de synthèse en fonction du document sélectionné
+    /// </summary>
+    private async Task UpdateDocumentSynthesisState(PatientDocument document)
+    {
+        if (_selectedPatient == null || _documentService == null)
+            return;
+        
+        try
+        {
+            // Vérifier si une synthèse existe déjà
+            var (exists, synthesisPath) = _documentService.GetExistingSynthesis(document, _selectedPatient.DirectoryPath);
+            
+            if (exists && !string.IsNullOrEmpty(synthesisPath))
+            {
+                // SYNTHÈSE EXISTE → Charger automatiquement
+                var synthesisContent = await _documentService.LoadSynthesisContentAsync(synthesisPath);
+                
+                DocSynthesisPreview.Text = synthesisContent;
+                DocSynthesisPreview.Foreground = new SolidColorBrush(Color.FromRgb(44, 62, 80)); // Couleur normale
+                
+                // Stocker le document et le chemin pour suppression
+                _currentSynthesizedDocument = document;
+                _currentSynthesisPath = synthesisPath;
+                
+                // Bouton Synthèse INACTIF (gris)
+                DocSynthesisButton.IsEnabled = false;
+                DocSynthesisButton.Background = new SolidColorBrush(Color.FromRgb(189, 195, 199)); // Gris
+                
+                // Afficher bouton Supprimer, masquer Enregistrer
+                DeleteSynthesisBtn.Visibility = Visibility.Visible;
+                SaveSynthesisBtn.Visibility = Visibility.Collapsed;
+                CloseSynthesisPreviewBtn.Visibility = Visibility.Visible;
+                
+                StatusTextBlock.Text = $"✓ Synthèse chargée depuis {Path.GetFileName(synthesisPath)}";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
+            }
+            else
+            {
+                // PAS DE SYNTHÈSE → État par défaut
+                ResetSynthesisPreview();
+                
+                // Bouton Synthèse ACTIF (vert)
+                DocSynthesisButton.IsEnabled = true;
+                DocSynthesisButton.Background = new SolidColorBrush(Color.FromRgb(76, 175, 80)); // Vert
+                
+                _currentSynthesizedDocument = null;
+                _currentSynthesisPath = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"❌ Erreur vérification synthèse: {ex.Message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+        }
+    }
+    
+    /// <summary>
+    /// Réinitialise la zone d'aperçu de synthèse
+    /// </summary>
+    private void ResetSynthesisPreview()
+    {
+        DocSynthesisPreview.Text = "Sélectionnez un document et cliquez sur 'Synthèse' pour voir l'aperçu...";
+        DocSynthesisPreview.Foreground = new SolidColorBrush(Color.FromRgb(127, 140, 141)); // Gris
+        
+        DeleteSynthesisBtn.Visibility = Visibility.Collapsed;
+        SaveSynthesisBtn.Visibility = Visibility.Collapsed;
+        CloseSynthesisPreviewBtn.Visibility = Visibility.Collapsed;
     }
     
     private void OpenDocument(PatientDocument document)
@@ -3954,6 +4035,72 @@ patient: {_selectedPatient.NomComplet}
         CloseSynthesisPreviewBtn.Visibility = Visibility.Collapsed;
         DocSynthesisPreview.Text = "Sélectionnez un document et cliquez sur 'Synthèse' pour voir l'aperçu...";
         DocSynthesisPreview.Foreground = new SolidColorBrush(Color.FromRgb(127, 140, 141)); // Gris
+    }
+    
+    private void DeleteSynthesisBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(_currentSynthesisPath) || _currentSynthesizedDocument == null)
+        {
+            MessageBox.Show("Aucune synthèse à supprimer.", "Information",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        
+        var result = MessageBox.Show(
+            $"Êtes-vous sûr de vouloir supprimer cette synthèse ?\n\n" +
+            $"Document : {_currentSynthesizedDocument.FileName}\n" +
+            $"Fichier : {Path.GetFileName(_currentSynthesisPath)}",
+            "Confirmer la suppression",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning
+        );
+        
+        if (result != MessageBoxResult.Yes)
+            return;
+        
+        try
+        {
+            var (success, message) = _documentService.DeleteSynthesis(_currentSynthesisPath);
+            
+            if (success)
+            {
+                // Réinitialiser l'aperçu
+                ResetSynthesisPreview();
+                
+                // Réactiver le bouton Synthèse (vert)
+                if (DocSynthesisButton != null)
+                {
+                    DocSynthesisButton.IsEnabled = true;
+                    DocSynthesisButton.Background = new SolidColorBrush(Color.FromRgb(76, 175, 80)); // Vert
+                }
+                
+                // Réinitialiser les variables
+                _currentSynthesizedDocument = null;
+                _currentSynthesisPath = null;
+                
+                MessageBox.Show("✅ Synthèse supprimée avec succès.", "Succès",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                
+                StatusTextBlock.Text = "✅ Synthèse supprimée - Le bouton Synthèse est à nouveau actif";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+            }
+            else
+            {
+                MessageBox.Show($"Erreur lors de la suppression:\n\n{message}", 
+                    "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+                
+                StatusTextBlock.Text = $"❌ Erreur suppression: {message}";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Erreur lors de la suppression:\n\n{ex.Message}", 
+                "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+            
+            StatusTextBlock.Text = $"❌ Erreur: {ex.Message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+        }
     }
     
     #endregion

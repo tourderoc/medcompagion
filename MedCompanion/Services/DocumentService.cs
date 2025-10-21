@@ -427,5 +427,104 @@ Crée une synthèse structurée avec:
                 return $"Erreur lors de la génération de la synthèse:\n\n{ex.Message}";
             }
         }
+        
+        /// <summary>
+        /// Vérifie si une synthèse existe déjà pour un document donné
+        /// </summary>
+        public (bool exists, string? synthesisPath) GetExistingSynthesis(PatientDocument document, string patientFolderPath)
+        {
+            try
+            {
+                var synthesisFolder = Path.Combine(patientFolderPath, DocumentsFolder, "syntheses");
+                
+                if (!Directory.Exists(synthesisFolder))
+                    return (false, null);
+                
+                // Chercher un fichier qui commence par le nom du document (sans extension) + "_synthese_"
+                var documentNameWithoutExt = Path.GetFileNameWithoutExtension(document.FileName);
+                var pattern = $"{documentNameWithoutExt}_synthese_*.md";
+                
+                var matchingFiles = Directory.GetFiles(synthesisFolder, pattern);
+                
+                if (matchingFiles.Length > 0)
+                {
+                    // Retourner le fichier le plus récent (le dernier créé)
+                    var mostRecent = matchingFiles.OrderByDescending(f => File.GetCreationTime(f)).First();
+                    return (true, mostRecent);
+                }
+                
+                return (false, null);
+            }
+            catch
+            {
+                return (false, null);
+            }
+        }
+        
+        /// <summary>
+        /// Charge le contenu d'une synthèse existante
+        /// </summary>
+        public async Task<string> LoadSynthesisContentAsync(string synthesisPath)
+        {
+            try
+            {
+                if (!File.Exists(synthesisPath))
+                    return string.Empty;
+                
+                var content = await File.ReadAllTextAsync(synthesisPath, Encoding.UTF8);
+                
+                // Supprimer le YAML front matter si présent
+                if (content.TrimStart().StartsWith("---"))
+                {
+                    var lines = content.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
+                    int yamlEndIndex = 0;
+                    bool inYaml = false;
+                    
+                    for (int i = 0; i < lines.Length; i++)
+                    {
+                        if (i == 0 && lines[i].Trim() == "---")
+                        {
+                            inYaml = true;
+                            continue;
+                        }
+                        if (inYaml && lines[i].Trim() == "---")
+                        {
+                            yamlEndIndex = i + 1;
+                            break;
+                        }
+                    }
+                    
+                    if (yamlEndIndex > 0 && yamlEndIndex < lines.Length)
+                    {
+                        content = string.Join("\n", lines.Skip(yamlEndIndex)).TrimStart();
+                    }
+                }
+                
+                return content;
+            }
+            catch
+            {
+                return string.Empty;
+            }
+        }
+        
+        /// <summary>
+        /// Supprime la synthèse d'un document
+        /// </summary>
+        public (bool success, string message) DeleteSynthesis(string synthesisPath)
+        {
+            try
+            {
+                if (!File.Exists(synthesisPath))
+                    return (false, "Le fichier de synthèse n'existe pas.");
+                
+                File.Delete(synthesisPath);
+                return (true, "Synthèse supprimée avec succès.");
+            }
+            catch (Exception ex)
+            {
+                return (false, $"Erreur lors de la suppression: {ex.Message}");
+            }
+        }
     }
 }
