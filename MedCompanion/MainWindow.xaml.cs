@@ -1700,9 +1700,6 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
     {
         try
         {
-            // Debug: afficher l'état actuel
-            System.Diagnostics.Debug.WriteLine($"[Liste] État actuel: Visibility={PatientsPanel?.Visibility}, Width={PatientsPanelColumn?.Width}");
-            
             // Vérifications de sécurité
             if (PatientsPanel == null || PatientsPanelColumn == null || PatientsDataGrid == null)
             {
@@ -1711,7 +1708,8 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
                 return;
             }
             
-            if (PatientsPanel.Visibility == Visibility.Visible)
+            // Vérifier la largeur de la colonne au lieu de la visibilité (plus fiable)
+            if (PatientsPanelColumn.Width.Value > 0)
             {
                 // Fermer le panneau
                 ClosePatientsPanel();
