@@ -3775,8 +3775,18 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
                 // SYNTHÈSE EXISTE → Charger automatiquement
                 var synthesisContent = await _documentService.LoadSynthesisContentAsync(synthesisPath);
                 
-                DocSynthesisPreview.Text = synthesisContent;
-                DocSynthesisPreview.Foreground = new SolidColorBrush(Color.FromRgb(44, 62, 80)); // Couleur normale
+                // Convertir Markdown en FlowDocument formaté
+                try
+                {
+                    DocSynthesisPreview.Document = MarkdownFlowDocumentConverter.MarkdownToFlowDocument(synthesisContent);
+                }
+                catch
+                {
+                    // En cas d'erreur, afficher texte brut
+                    var doc = new FlowDocument();
+                    doc.Blocks.Add(new Paragraph(new Run(synthesisContent)));
+                    DocSynthesisPreview.Document = doc;
+                }
                 
                 // Stocker le document et le chemin pour suppression
                 _currentSynthesizedDocument = document;
@@ -3819,8 +3829,15 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
     /// </summary>
     private void ResetSynthesisPreview()
     {
-        DocSynthesisPreview.Text = "Sélectionnez un document et cliquez sur 'Synthèse' pour voir l'aperçu...";
-        DocSynthesisPreview.Foreground = new SolidColorBrush(Color.FromRgb(127, 140, 141)); // Gris
+        // Créer un FlowDocument avec un message par défaut
+        var doc = new FlowDocument();
+        var paragraph = new Paragraph(new Run("Sélectionnez un document et cliquez sur 'Synthèse' pour voir l'aperçu..."))
+        {
+            Foreground = new SolidColorBrush(Color.FromRgb(127, 140, 141)), // Gris
+            FontSize = 13
+        };
+        doc.Blocks.Add(paragraph);
+        DocSynthesisPreview.Document = doc;
         
         DeleteSynthesisBtn.Visibility = Visibility.Collapsed;
         SaveSynthesisBtn.Visibility = Visibility.Collapsed;
@@ -3923,9 +3940,14 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         try
         {
             // Afficher message de chargement dans la zone d'aperçu
-            DocSynthesisPreview.Text = "⏳ Génération de la synthèse en cours...\n\n" +
-                                       $"Analyse du document: {selectedDocument.FileName}";
-            DocSynthesisPreview.Foreground = new SolidColorBrush(Color.FromRgb(52, 152, 219)); // Bleu
+            var loadingDoc = new FlowDocument();
+            var loadingPara = new Paragraph(new Run($"⏳ Génération de la synthèse en cours...\n\nAnalyse du document: {selectedDocument.FileName}"))
+            {
+                Foreground = new SolidColorBrush(Color.FromRgb(52, 152, 219)), // Bleu
+                FontSize = 13
+            };
+            loadingDoc.Blocks.Add(loadingPara);
+            DocSynthesisPreview.Document = loadingDoc;
             
             // Masquer le bouton Enregistrer pendant la génération
             SaveSynthesisBtn.Visibility = Visibility.Collapsed;
@@ -3940,9 +3962,18 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
             // Stocker le document et la synthèse pour pouvoir les sauvegarder
             _currentSynthesizedDocument = selectedDocument;
             
-            // Afficher la synthèse dans la zone d'aperçu
-            DocSynthesisPreview.Text = synthesis;
-            DocSynthesisPreview.Foreground = new SolidColorBrush(Color.FromRgb(44, 62, 80)); // Couleur normale
+            // Afficher la synthèse dans la zone d'aperçu avec formatage
+            try
+            {
+                DocSynthesisPreview.Document = MarkdownFlowDocumentConverter.MarkdownToFlowDocument(synthesis);
+            }
+            catch
+            {
+                // En cas d'erreur de conversion, afficher texte brut
+                var doc = new FlowDocument();
+                doc.Blocks.Add(new Paragraph(new Run(synthesis)));
+                DocSynthesisPreview.Document = doc;
+            }
             
             // Afficher le bouton Enregistrer
             SaveSynthesisBtn.Visibility = Visibility.Visible;
@@ -3953,8 +3984,13 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         catch (Exception ex)
         {
             _currentSynthesizedDocument = null;
-            DocSynthesisPreview.Text = $"❌ Erreur lors de la génération:\n\n{ex.Message}";
-            DocSynthesisPreview.Foreground = new SolidColorBrush(Colors.Red);
+            var errorDoc = new FlowDocument();
+            var errorPara = new Paragraph(new Run($"❌ Erreur lors de la génération:\n\n{ex.Message}"))
+            {
+                Foreground = new SolidColorBrush(Colors.Red)
+            };
+            errorDoc.Blocks.Add(errorPara);
+            DocSynthesisPreview.Document = errorDoc;
             
             StatusTextBlock.Text = $"❌ Erreur: {ex.Message}";
             StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);

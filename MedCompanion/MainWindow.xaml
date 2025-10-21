@@ -1861,16 +1861,15 @@
                                             BorderThickness="1" 
                                             CornerRadius="6" 
                                             Background="#FAFAFA">
-                                        <ScrollViewer VerticalScrollBarVisibility="Auto" 
+                                        <RichTextBox x:Name="DocSynthesisPreview"
+                                                     IsReadOnly="True"
+                                                     VerticalScrollBarVisibility="Auto"
                                                      HorizontalScrollBarVisibility="Disabled"
-                                                     Padding="12">
-                                            <TextBlock x:Name="DocSynthesisPreview"
-                                                      Text="Sélectionnez un document et cliquez sur 'Synthèse' pour voir l'aperçu..."
-                                                      FontSize="12"
-                                                      Foreground="#7F8C8D"
-                                                      TextWrapping="Wrap"
-                                                      FontFamily="Consolas"/>
-                                        </ScrollViewer>
+                                                     Background="#FAFAFA"
+                                                     FontSize="13"
+                                                     Padding="12"
+                                                     BorderThickness="0"
+                                                     AcceptsTab="False"/>
                                     </Border>
                                 </Grid>
                             </Grid>
