@@ -1700,6 +1700,10 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
     {
         try
         {
+            // LOG DÉTAILLÉ
+            var widthBefore = PatientsPanelColumn.Width;
+            System.Diagnostics.Debug.WriteLine($"[CLICK] AVANT - Width={widthBefore}, Value={widthBefore.Value}, GridUnitType={widthBefore.GridUnitType}");
+            
             // Vérifications de sécurité
             if (PatientsPanel == null || PatientsPanelColumn == null || PatientsDataGrid == null)
             {
@@ -1711,14 +1715,20 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
             // Vérifier la largeur de la colonne au lieu de la visibilité (plus fiable)
             if (PatientsPanelColumn.Width.Value > 0)
             {
+                System.Diagnostics.Debug.WriteLine($"[CLICK] Détection: Width > 0 → FERMETURE");
                 // Fermer le panneau
                 ClosePatientsPanel();
             }
             else
             {
+                System.Diagnostics.Debug.WriteLine($"[CLICK] Détection: Width = 0 → OUVERTURE");
                 // Ouvrir le panneau
                 OpenPatientsPanel();
             }
+            
+            // LOG APRÈS
+            var widthAfter = PatientsPanelColumn.Width;
+            System.Diagnostics.Debug.WriteLine($"[CLICK] APRÈS - Width={widthAfter}, Value={widthAfter.Value}, GridUnitType={widthAfter.GridUnitType}");
         }
         catch (Exception ex)
         {
@@ -1743,6 +1753,9 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
             // Afficher le panneau en changeant uniquement la largeur
             PatientsPanelColumn.Width = new GridLength(350);
             
+            // IMPORTANT: Forcer WPF à mettre à jour le layout visuel
+            this.UpdateLayout();
+            
             System.Diagnostics.Debug.WriteLine($"[OpenPatientsPanel] Panneau affiché: Width={PatientsPanelColumn.Width}");
             
             StatusTextBlock.Text = "📋 Panneau patients ouvert";
@@ -1758,6 +1771,9 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
     private void ClosePatientsPanel()
     {
         PatientsPanelColumn.Width = new GridLength(0);
+        
+        // Forcer la mise à jour du layout
+        this.UpdateLayout();
         
         StatusTextBlock.Text = "✓ Panneau patients fermé";
         StatusTextBlock.Foreground = new SolidColorBrush(Colors.Gray);
