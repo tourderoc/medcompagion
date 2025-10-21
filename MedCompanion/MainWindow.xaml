@@ -1558,9 +1558,11 @@
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="15"/>
-                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="2*" MinHeight="200"/>
                                     <RowDefinition Height="15"/>
                                     <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="15"/>
+                                    <RowDefinition Height="1.5*" MinHeight="150"/>
                                 </Grid.RowDefinitions>
                                 
                                 <!-- Zone Drag & Drop -->
@@ -1744,6 +1746,63 @@
                                         </Button.Style>
                                     </Button>
                                 </StackPanel>
+                                
+                                <!-- Zone aperçu synthèse -->
+                                <Grid Grid.Row="6">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                    </Grid.RowDefinitions>
+                                    
+                                    <Grid Grid.Row="0" Margin="0,0,0,8">
+                                        <TextBlock Text="📄 Aperçu de la synthèse" 
+                                                  FontSize="13" 
+                                                  FontWeight="SemiBold" 
+                                                  Foreground="#2C3E50"
+                                                  VerticalAlignment="Center"/>
+                                        <Button x:Name="CloseSynthesisPreviewBtn"
+                                                Content="✕"
+                                                Width="24"
+                                                Height="24"
+                                                HorizontalAlignment="Right"
+                                                FontSize="14"
+                                                FontWeight="Bold"
+                                                Background="Transparent"
+                                                Foreground="#666666"
+                                                BorderThickness="0"
+                                                Cursor="Hand"
+                                                Click="CloseSynthesisPreviewBtn_Click"
+                                                ToolTip="Masquer l'aperçu"
+                                                Visibility="Collapsed">
+                                            <Button.Style>
+                                                <Style TargetType="Button">
+                                                    <Style.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter Property="Foreground" Value="#E74C3C"/>
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                    </Grid>
+                                    
+                                    <Border Grid.Row="1" 
+                                            BorderBrush="#BDC3C7" 
+                                            BorderThickness="1" 
+                                            CornerRadius="6" 
+                                            Background="#FAFAFA">
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto" 
+                                                     HorizontalScrollBarVisibility="Disabled"
+                                                     Padding="12">
+                                            <TextBlock x:Name="DocSynthesisPreview"
+                                                      Text="Sélectionnez un document et cliquez sur 'Synthèse' pour voir l'aperçu..."
+                                                      FontSize="12"
+                                                      Foreground="#7F8C8D"
+                                                      TextWrapping="Wrap"
+                                                      FontFamily="Consolas"/>
+                                        </ScrollViewer>
+                                    </Border>
+                                </Grid>
                             </Grid>
                         </TabItem>
                         

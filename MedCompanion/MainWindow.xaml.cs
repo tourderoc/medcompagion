@@ -3838,86 +3838,45 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
             return;
         }
         
-        var progressWindow = new Window
-        {
-            Title = "Génération en cours...",
-            Width = 400,
-            Height = 150,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Owner = this,
-            ResizeMode = ResizeMode.NoResize,
-            WindowStyle = WindowStyle.ToolWindow
-        };
-        
-        var progressPanel = new StackPanel { Margin = new Thickness(20) };
-        var progressText = new TextBlock 
-        { 
-            Text = "⏳ Génération de la synthèse en cours...",
-            FontSize = 14,
-            Margin = new Thickness(0, 0, 0, 10),
-            TextAlignment = TextAlignment.Center
-        };
-        var progressBar = new ProgressBar 
-        { 
-            Height = 25,
-            IsIndeterminate = true
-        };
-        var detailText = new TextBlock 
-        { 
-            Text = $"Analyse du document:\n{selectedDocument.FileName}",
-            FontSize = 12,
-            Foreground = Brushes.Gray,
-            Margin = new Thickness(0, 10, 0, 0),
-            TextAlignment = TextAlignment.Center,
-            TextWrapping = TextWrapping.Wrap
-        };
-        
-        progressPanel.Children.Add(progressText);
-        progressPanel.Children.Add(progressBar);
-        progressPanel.Children.Add(detailText);
-        progressWindow.Content = progressPanel;
-        
-        progressWindow.Show();
-        
         try
         {
+            // Afficher message de chargement dans la zone d'aperçu
+            DocSynthesisPreview.Text = "⏳ Génération de la synthèse en cours...\n\n" +
+                                       $"Analyse du document: {selectedDocument.FileName}";
+            DocSynthesisPreview.Foreground = new SolidColorBrush(Color.FromRgb(52, 152, 219)); // Bleu
+            
+            // Afficher le bouton de fermeture
+            CloseSynthesisPreviewBtn.Visibility = Visibility.Visible;
+            
+            StatusTextBlock.Text = "⏳ Génération de la synthèse en cours...";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
+            
+            // Générer la synthèse
             var synthesis = await _documentService.GenerateSingleDocumentSynthesisAsync(selectedDocument);
             
-            progressWindow.Close();
+            // Afficher la synthèse dans la zone d'aperçu
+            DocSynthesisPreview.Text = synthesis;
+            DocSynthesisPreview.Foreground = new SolidColorBrush(Color.FromRgb(44, 62, 80)); // Couleur normale
             
-            var synthesisWindow = new Window
-            {
-                Title = $"📄 Synthèse de {selectedDocument.FileName}",
-                Width = 800,
-                Height = 600,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Owner = this
-            };
-            
-            var scrollViewer = new ScrollViewer
-            {
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                Padding = new Thickness(20)
-            };
-            
-            var textBlock = new TextBlock
-            {
-                Text = synthesis,
-                TextWrapping = TextWrapping.Wrap,
-                FontFamily = new FontFamily("Consolas"),
-                FontSize = 13
-            };
-            
-            scrollViewer.Content = textBlock;
-            synthesisWindow.Content = scrollViewer;
-            synthesisWindow.ShowDialog();
+            StatusTextBlock.Text = "✅ Synthèse générée avec succès";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
         }
         catch (Exception ex)
         {
-            progressWindow.Close();
-            MessageBox.Show($"Erreur lors de la génération de la synthèse:\n\n{ex.Message}", 
-                "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+            DocSynthesisPreview.Text = $"❌ Erreur lors de la génération:\n\n{ex.Message}";
+            DocSynthesisPreview.Foreground = new SolidColorBrush(Colors.Red);
+            
+            StatusTextBlock.Text = $"❌ Erreur: {ex.Message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
         }
+    }
+    
+    private void CloseSynthesisPreviewBtn_Click(object sender, RoutedEventArgs e)
+    {
+        // Masquer le bouton et réinitialiser l'aperçu
+        CloseSynthesisPreviewBtn.Visibility = Visibility.Collapsed;
+        DocSynthesisPreview.Text = "Sélectionnez un document et cliquez sur 'Synthèse' pour voir l'aperçu...";
+        DocSynthesisPreview.Foreground = new SolidColorBrush(Color.FromRgb(127, 140, 141)); // Gris
     }
     
     #endregion
