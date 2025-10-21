@@ -177,8 +177,44 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         await _patientIndex.ScanAsync();
         _patientIndex.StartWatching();
         
+        // Initialiser la liste des patients récents
+        RefreshRecentPatientsList();
+        
         StatusTextBlock.Text = "✓ Prêt";
         StatusTextBlock.Foreground = new SolidColorBrush(Colors.Gray);
+    }
+    
+    /// <summary>
+    /// Rafraîchit la liste des 5 derniers patients consultés
+    /// </summary>
+    private void RefreshRecentPatientsList()
+    {
+        var recentPatients = _patientIndex.GetRecentPatients();
+        
+        if (RecentPatientsList != null)
+        {
+            RecentPatientsList.ItemsSource = recentPatients;
+            
+            // Masquer le panneau si aucun patient récent
+            if (RecentPatientsPanel != null)
+            {
+                RecentPatientsPanel.Visibility = recentPatients.Count > 0 
+                    ? Visibility.Visible 
+                    : Visibility.Collapsed;
+            }
+        }
+    }
+    
+    /// <summary>
+    /// Gestionnaire de sélection dans la liste des patients récents
+    /// </summary>
+    private void RecentPatientsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (RecentPatientsList.SelectedItem is PatientIndexEntry patient)
+        {
+            LoadPatientAsync(patient);
+            RecentPatientsList.SelectedItem = null; // Désélectionner après chargement
+        }
     }
 
     private void WireSearchEvents()
