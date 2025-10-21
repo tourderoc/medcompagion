@@ -21,8 +21,6 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="10"/>
                     <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="10"/>
-                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="20"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
@@ -32,43 +30,9 @@
                     <TextBlock Text="Assistant Pédopsychiatrie avec IA" FontSize="12" Foreground="#7F8C8D" Margin="0,2,0,0"/>
                 </StackPanel>
                 
-                <!-- Bouton Liste Patients -->
-                <Button x:Name="ListePatientsBtn" 
-                        Grid.Column="2"
-                        Content="📋 Liste" 
-                        Height="45"
-                        Padding="20,0"
-                        FontSize="14"
-                        FontWeight="SemiBold"
-                        Background="#3498DB"
-                        Foreground="White"
-                        BorderThickness="0"
-                        Cursor="Hand"
-                        VerticalAlignment="Center"
-                        Click="ListePatientsBtn_Click">
-                    <Button.Style>
-                        <Style TargetType="Button">
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
-                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                        </Border>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
-                            <Style.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter Property="Background" Value="#2980B9"/>
-                                </Trigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Button.Style>
-                </Button>
-                
                 <!-- Bouton Analyse des prompts -->
                 <Button x:Name="AnalysePromptsBtn" 
-                        Grid.Column="4"
+                        Grid.Column="2"
                         Content="⚙️ Prompts" 
                         Height="45"
                         Padding="20,0"
@@ -101,7 +65,7 @@
                 </Button>
                 
                 <!-- Search Bar -->
-                <Grid Grid.Column="6" VerticalAlignment="Center">
+                <Grid Grid.Column="4" VerticalAlignment="Center">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" MaxWidth="600"/>
                         <ColumnDefinition Width="10"/>

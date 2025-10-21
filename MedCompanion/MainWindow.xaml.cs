@@ -199,7 +199,6 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         SuggestList.KeyDown += SuggestList_KeyDown;
         
         ValidateBtn.Click += ValidateBtn_Click;
-        ListePatientsBtn.Click += ListePatientsBtn_Click;
         AnalysePromptsBtn.Click += AnalysePromptsBtn_Click;
         OpenPatientFolderBtn.Click += OpenPatientFolderBtn_Click;
         
@@ -1699,37 +1698,6 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         return null;
     }
 
-    private void ListePatientsBtn_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            StatusTextBlock.Text = "⏳ Ouverture...";
-            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
-            
-            var dialog = new PatientListDialog(_patientIndex);
-            dialog.Owner = this;
-            
-            if (dialog.ShowDialog() == true && dialog.SelectedPatient != null)
-            {
-                LoadPatientAsync(dialog.SelectedPatient);
-                StatusTextBlock.Text = $"✓ Patient chargé: {dialog.SelectedPatient.NomComplet}";
-                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
-            }
-            else
-            {
-                StatusTextBlock.Text = "✓ Liste des patients fermée";
-                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
-            }
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show($"Erreur lors de l'ouverture de la liste:\n\n{ex.Message}", 
-                "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
-            StatusTextBlock.Text = $"❌ Erreur: {ex.Message}";
-            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
-        }
-    }
-    
     private void LoadPatientsInPanel()
     {
         try
