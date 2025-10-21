@@ -311,7 +311,7 @@
                                    FontWeight="Bold" 
                                    Foreground="#2C3E50"
                                    VerticalAlignment="Center"/>
-                        <Button x:Name="ClosePatientsPanel" 
+                        <Button x:Name="ClosePanelButton" 
                                 Content="✖" 
                                 Width="30"
                                 Height="30"
