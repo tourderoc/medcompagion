@@ -4138,5 +4138,38 @@ patient: {_selectedPatient.NomComplet}
         }
     }
     
+    private void OpenDropWindowButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedPatient == null)
+        {
+            MessageBox.Show("Veuillez d'abord sélectionner un patient.", "Information",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        
+        try
+        {
+            var dropWindow = new Dialogs.DocumentDropWindow(
+                _selectedPatient.NomComplet,
+                _selectedPatient.DirectoryPath,
+                _documentService,
+                () => LoadPatientDocuments() // Callback pour rafraîchir la liste
+            );
+            
+            dropWindow.Show();
+            
+            StatusTextBlock.Text = "🪟 Fenêtre drag & drop ouverte - Vous pouvez minimiser l'application principale";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Erreur lors de l'ouverture de la fenêtre:\n\n{ex.Message}", 
+                "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+            
+            StatusTextBlock.Text = $"❌ Erreur: {ex.Message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+        }
+    }
+    
     #endregion
 }
