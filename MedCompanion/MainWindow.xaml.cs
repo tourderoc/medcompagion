@@ -1700,6 +1700,17 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
     {
         try
         {
+            // Debug: afficher l'état actuel
+            System.Diagnostics.Debug.WriteLine($"[Liste] État actuel: Visibility={PatientsPanel?.Visibility}, Width={PatientsPanelColumn?.Width}");
+            
+            // Vérifications de sécurité
+            if (PatientsPanel == null || PatientsPanelColumn == null || PatientsDataGrid == null)
+            {
+                MessageBox.Show("Erreur d'initialisation du panneau patients", "Erreur", 
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+            
             if (PatientsPanel.Visibility == Visibility.Visible)
             {
                 // Fermer le panneau
@@ -1713,6 +1724,8 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         }
         catch (Exception ex)
         {
+            MessageBox.Show($"Erreur lors de l'ouverture du panneau:\n\n{ex.Message}\n\n{ex.StackTrace}", 
+                "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
             StatusTextBlock.Text = $"❌ Erreur: {ex.Message}";
             StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
         }
@@ -1720,15 +1733,29 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
     
     private void OpenPatientsPanel()
     {
-        // Charger les patients
-        LoadPatientsInPanel();
-        
-        // Afficher le panneau avec animation
-        PatientsPanelColumn.Width = new GridLength(350);
-        PatientsPanel.Visibility = Visibility.Visible;
-        
-        StatusTextBlock.Text = "📋 Panneau patients ouvert";
-        StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
+        try
+        {
+            System.Diagnostics.Debug.WriteLine("[OpenPatientsPanel] Début ouverture...");
+            
+            // Charger les patients
+            LoadPatientsInPanel();
+            
+            System.Diagnostics.Debug.WriteLine("[OpenPatientsPanel] Patients chargés, affichage du panneau...");
+            
+            // Afficher le panneau avec animation
+            PatientsPanelColumn.Width = new GridLength(350);
+            PatientsPanel.Visibility = Visibility.Visible;
+            
+            System.Diagnostics.Debug.WriteLine($"[OpenPatientsPanel] Panneau affiché: Visibility={PatientsPanel.Visibility}, Width={PatientsPanelColumn.Width}");
+            
+            StatusTextBlock.Text = "📋 Panneau patients ouvert";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[OpenPatientsPanel] ERREUR: {ex.Message}");
+            throw; // Relancer l'exception pour qu'elle soit attrapée par le handler parent
+        }
     }
     
     private void ClosePatientsPanel()
