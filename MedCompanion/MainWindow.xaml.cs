@@ -3492,6 +3492,7 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
     private DocumentService _documentService;
     private List<PatientDocument> _allDocuments = new();
     private string _currentDocumentFilter = "all";
+    private PatientDocument? _currentSynthesizedDocument;
     
     /// <summary>
     /// Charge tous les documents du patient dans l'onglet Documents intégré
@@ -3845,7 +3846,8 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
                                        $"Analyse du document: {selectedDocument.FileName}";
             DocSynthesisPreview.Foreground = new SolidColorBrush(Color.FromRgb(52, 152, 219)); // Bleu
             
-            // Afficher le bouton de fermeture
+            // Masquer le bouton Enregistrer pendant la génération
+            SaveSynthesisBtn.Visibility = Visibility.Collapsed;
             CloseSynthesisPreviewBtn.Visibility = Visibility.Visible;
             
             StatusTextBlock.Text = "⏳ Génération de la synthèse en cours...";
@@ -3854,19 +3856,94 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
             // Générer la synthèse
             var synthesis = await _documentService.GenerateSingleDocumentSynthesisAsync(selectedDocument);
             
+            // Stocker le document et la synthèse pour pouvoir les sauvegarder
+            _currentSynthesizedDocument = selectedDocument;
+            
             // Afficher la synthèse dans la zone d'aperçu
             DocSynthesisPreview.Text = synthesis;
             DocSynthesisPreview.Foreground = new SolidColorBrush(Color.FromRgb(44, 62, 80)); // Couleur normale
+            
+            // Afficher le bouton Enregistrer
+            SaveSynthesisBtn.Visibility = Visibility.Visible;
             
             StatusTextBlock.Text = "✅ Synthèse générée avec succès";
             StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
         }
         catch (Exception ex)
         {
+            _currentSynthesizedDocument = null;
             DocSynthesisPreview.Text = $"❌ Erreur lors de la génération:\n\n{ex.Message}";
             DocSynthesisPreview.Foreground = new SolidColorBrush(Colors.Red);
             
             StatusTextBlock.Text = $"❌ Erreur: {ex.Message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+        }
+    }
+    
+    private void SaveSynthesisBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentSynthesizedDocument == null || _selectedPatient == null)
+        {
+            MessageBox.Show("Aucune synthèse à sauvegarder.", "Information",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        
+        try
+        {
+            // Créer le dossier synthèses s'il n'existe pas
+            var documentsDir = Path.Combine(_selectedPatient.DirectoryPath, "documents");
+            var syntheseDir = Path.Combine(documentsDir, "syntheses");
+            
+            if (!Directory.Exists(syntheseDir))
+            {
+                Directory.CreateDirectory(syntheseDir);
+            }
+            
+            // Générer le nom du fichier
+            var originalFileName = Path.GetFileNameWithoutExtension(_currentSynthesizedDocument.FileName);
+            var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+            var syntheseFileName = $"{originalFileName}_synthese_{timestamp}.md";
+            var synthesePath = Path.Combine(syntheseDir, syntheseFileName);
+            
+            // Créer le contenu avec métadonnées
+            var syntheseContent = $@"---
+document_original: {_currentSynthesizedDocument.FileName}
+date_synthese: {DateTime.Now:dd/MM/yyyy HH:mm:ss}
+patient: {_selectedPatient.NomComplet}
+---
+
+# Synthèse du document : {_currentSynthesizedDocument.FileName}
+
+{DocSynthesisPreview.Text}
+";
+            
+            // Sauvegarder
+            File.WriteAllText(synthesePath, syntheseContent, Encoding.UTF8);
+            
+            // Message de succès
+            MessageBox.Show(
+                $"✅ Synthèse sauvegardée avec succès !\n\n" +
+                $"Fichier : {syntheseFileName}\n" +
+                $"Emplacement : documents/syntheses/",
+                "Sauvegarde réussie",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information
+            );
+            
+            StatusTextBlock.Text = $"✅ Synthèse sauvegardée : {syntheseFileName}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+            
+            // Désactiver le bouton Enregistrer (déjà sauvegardé)
+            SaveSynthesisBtn.IsEnabled = false;
+            SaveSynthesisBtn.Background = new SolidColorBrush(Color.FromRgb(189, 195, 199)); // Gris
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Erreur lors de la sauvegarde:\n\n{ex.Message}", 
+                "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+            
+            StatusTextBlock.Text = $"❌ Erreur sauvegarde: {ex.Message}";
             StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
         }
     }

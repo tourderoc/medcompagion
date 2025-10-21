@@ -1760,30 +1760,66 @@
                                                   FontWeight="SemiBold" 
                                                   Foreground="#2C3E50"
                                                   VerticalAlignment="Center"/>
-                                        <Button x:Name="CloseSynthesisPreviewBtn"
-                                                Content="✕"
-                                                Width="24"
-                                                Height="24"
-                                                HorizontalAlignment="Right"
-                                                FontSize="14"
-                                                FontWeight="Bold"
-                                                Background="Transparent"
-                                                Foreground="#666666"
-                                                BorderThickness="0"
-                                                Cursor="Hand"
-                                                Click="CloseSynthesisPreviewBtn_Click"
-                                                ToolTip="Masquer l'aperçu"
-                                                Visibility="Collapsed">
-                                            <Button.Style>
-                                                <Style TargetType="Button">
-                                                    <Style.Triggers>
-                                                        <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter Property="Foreground" Value="#E74C3C"/>
-                                                        </Trigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Button.Style>
-                                        </Button>
+                                        
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <Button x:Name="SaveSynthesisBtn"
+                                                    Content="💾 Enregistrer"
+                                                    Height="28"
+                                                    Padding="10,0"
+                                                    FontSize="12"
+                                                    FontWeight="SemiBold"
+                                                    Background="#27AE60"
+                                                    Foreground="White"
+                                                    BorderThickness="0"
+                                                    Cursor="Hand"
+                                                    Click="SaveSynthesisBtn_Click"
+                                                    ToolTip="Enregistrer la synthèse"
+                                                    Margin="0,0,8,0"
+                                                    Visibility="Collapsed">
+                                                <Button.Style>
+                                                    <Style TargetType="Button">
+                                                        <Setter Property="Template">
+                                                            <Setter.Value>
+                                                                <ControlTemplate TargetType="Button">
+                                                                    <Border Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                    </Border>
+                                                                </ControlTemplate>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                        <Style.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter Property="Background" Value="#229954"/>
+                                                            </Trigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                            
+                                            <Button x:Name="CloseSynthesisPreviewBtn"
+                                                    Content="✕"
+                                                    Width="24"
+                                                    Height="24"
+                                                    FontSize="14"
+                                                    FontWeight="Bold"
+                                                    Background="Transparent"
+                                                    Foreground="#666666"
+                                                    BorderThickness="0"
+                                                    Cursor="Hand"
+                                                    Click="CloseSynthesisPreviewBtn_Click"
+                                                    ToolTip="Masquer l'aperçu"
+                                                    Visibility="Collapsed">
+                                                <Button.Style>
+                                                    <Style TargetType="Button">
+                                                        <Style.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter Property="Foreground" Value="#E74C3C"/>
+                                                            </Trigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                        </StackPanel>
                                     </Grid>
                                     
                                     <Border Grid.Row="1" 
