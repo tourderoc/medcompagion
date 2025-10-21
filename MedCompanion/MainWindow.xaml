@@ -272,9 +272,10 @@
             </Grid>
         </Border>
         
-        <!-- Main Content: 3 colonnes -->
+        <!-- Main Content: Panneau patients + 3 colonnes -->
         <Grid Grid.Row="2" Margin="20">
             <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="PatientsPanelColumn" Width="0"/>
                 <ColumnDefinition Width="250" MinWidth="200"/>
                 <ColumnDefinition Width="10"/>
                 <ColumnDefinition Width="2*" MinWidth="400"/>
@@ -282,8 +283,206 @@
                 <ColumnDefinition Width="3*" MinWidth="600"/>
             </Grid.ColumnDefinitions>
             
+            <!-- Panneau Liste Patients (masqué par défaut) -->
+            <Border x:Name="PatientsPanel" 
+                    Grid.Column="0" 
+                    Background="White" 
+                    CornerRadius="8" 
+                    Padding="15" 
+                    BorderBrush="#E0E0E0" 
+                    BorderThickness="1"
+                    Margin="0,0,10,0"
+                    Visibility="Collapsed">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="10"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="10"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="15"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    
+                    <!-- Header avec bouton fermer -->
+                    <Grid Grid.Row="0">
+                        <TextBlock Text="📋 Liste des Patients" 
+                                   FontSize="16" 
+                                   FontWeight="Bold" 
+                                   Foreground="#2C3E50"
+                                   VerticalAlignment="Center"/>
+                        <Button x:Name="ClosePatientsPanel" 
+                                Content="✖" 
+                                Width="30"
+                                Height="30"
+                                FontSize="16"
+                                FontWeight="Bold"
+                                Background="Transparent"
+                                Foreground="#666666"
+                                BorderThickness="0"
+                                Cursor="Hand"
+                                HorizontalAlignment="Right"
+                                Click="ClosePatientsPanel_Click">
+                            <Button.Style>
+                                <Style TargetType="Button">
+                                    <Style.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter Property="Foreground" Value="#E74C3C"/>
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </Grid>
+                    
+                    <!-- Tri + Compteur -->
+                    <Grid Grid.Row="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        
+                        <ComboBox x:Name="PatientSortCombo"
+                                  Grid.Column="0"
+                                  Height="35"
+                                  FontSize="12"
+                                  Padding="8"
+                                  Background="White"
+                                  BorderBrush="#BDC3C7"
+                                  BorderThickness="1"
+                                  SelectionChanged="PatientSortCombo_SelectionChanged">
+                            <ComboBoxItem Content="🔤 Nom A→Z" IsSelected="True" Tag="NomAsc"/>
+                            <ComboBoxItem Content="🔤 Nom Z→A" Tag="NomDesc"/>
+                            <ComboBoxItem Content="📅 Consultation ↓" Tag="ConsultDesc"/>
+                            <ComboBoxItem Content="📅 Consultation ↑" Tag="ConsultAsc"/>
+                        </ComboBox>
+                        
+                        <TextBlock x:Name="PatientCountTextBlock"
+                                   Grid.Column="2"
+                                   Text="0 patients"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   VerticalAlignment="Center"
+                                   Foreground="#7F8C8D"/>
+                    </Grid>
+                    
+                    <!-- DataGrid patients -->
+                    <Border Grid.Row="4" 
+                            Background="White" 
+                            BorderBrush="#E0E0E0" 
+                            BorderThickness="1"
+                            CornerRadius="6">
+                        <DataGrid x:Name="PatientsDataGrid"
+                                  AutoGenerateColumns="False"
+                                  IsReadOnly="True"
+                                  BorderThickness="0"
+                                  Background="Transparent"
+                                  HeadersVisibility="Column"
+                                  GridLinesVisibility="Horizontal"
+                                  RowHeight="40"
+                                  CanUserResizeRows="False"
+                                  CanUserSortColumns="False"
+                                  SelectionMode="Single"
+                                  SelectionChanged="PatientsDataGrid_SelectionChanged"
+                                  MouseDoubleClick="PatientsDataGrid_MouseDoubleClick">
+                            
+                            <DataGrid.ColumnHeaderStyle>
+                                <Style TargetType="DataGridColumnHeader">
+                                    <Setter Property="Background" Value="#34495E"/>
+                                    <Setter Property="Foreground" Value="White"/>
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                    <Setter Property="FontSize" Value="11"/>
+                                    <Setter Property="Padding" Value="8,8"/>
+                                </Style>
+                            </DataGrid.ColumnHeaderStyle>
+                            
+                            <DataGrid.RowStyle>
+                                <Style TargetType="DataGridRow">
+                                    <Setter Property="Background" Value="White"/>
+                                    <Style.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter Property="Background" Value="#ECF0F1"/>
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter Property="Background" Value="#E3F2FD"/>
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGrid.RowStyle>
+                            
+                            <DataGrid.CellStyle>
+                                <Style TargetType="DataGridCell">
+                                    <Setter Property="BorderThickness" Value="0"/>
+                                    <Setter Property="Padding" Value="8,0"/>
+                                    <Setter Property="VerticalAlignment" Value="Center"/>
+                                    <Style.Triggers>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter Property="Background" Value="Transparent"/>
+                                            <Setter Property="Foreground" Value="Black"/>
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGrid.CellStyle>
+                            
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Nom" 
+                                                    Binding="{Binding NomComplet}" 
+                                                    Width="2*"
+                                                    FontWeight="SemiBold"
+                                                    FontSize="12"/>
+                                <DataGridTextColumn Header="Âge" 
+                                                    Binding="{Binding AgeDisplay}" 
+                                                    Width="*"
+                                                    FontSize="11"/>
+                                <DataGridTextColumn Header="Dernière Consult" 
+                                                    Binding="{Binding LastConsultDisplay}" 
+                                                    Width="1.5*"
+                                                    FontSize="11"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                    
+                    <!-- Bouton Supprimer -->
+                    <Button x:Name="DeletePatientButton" 
+                            Grid.Row="6"
+                            Content="🗑️ Supprimer" 
+                            Height="40"
+                            FontSize="13"
+                            FontWeight="SemiBold"
+                            Background="#E74C3C"
+                            Foreground="White"
+                            BorderThickness="0"
+                            Cursor="Hand"
+                            IsEnabled="False"
+                            Click="DeletePatientButton_Click">
+                        <Button.Style>
+                            <Style TargetType="Button">
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border Background="{TemplateBinding Background}" CornerRadius="6">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                                <Style.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter Property="Background" Value="#C0392B"/>
+                                    </Trigger>
+                                    <Trigger Property="IsEnabled" Value="False">
+                                        <Setter Property="Background" Value="#BDC3C7"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </Grid>
+            </Border>
+            
             <!-- COL G: Liste Notes uniquement -->
-            <Border Grid.Column="0" Background="White" CornerRadius="8" Padding="15" BorderBrush="#E0E0E0" BorderThickness="1">
+            <Border Grid.Column="1" Background="White" CornerRadius="8" Padding="15" BorderBrush="#E0E0E0" BorderThickness="1">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -341,7 +540,7 @@
             </Border>
             
             <!-- COL C: Notes brute/structurée -->
-            <Border Grid.Column="2" Background="White" CornerRadius="8" Padding="20" BorderBrush="#E0E0E0" BorderThickness="1">
+            <Border Grid.Column="3" Background="White" CornerRadius="8" Padding="20" BorderBrush="#E0E0E0" BorderThickness="1">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -572,7 +771,7 @@
             </Border>
             
             <!-- COL D: Assistant IA avec Onglets -->
-            <Border Grid.Column="4" Background="White" CornerRadius="8" Padding="20" BorderBrush="#E0E0E0" BorderThickness="1">
+            <Border Grid.Column="5" Background="White" CornerRadius="8" Padding="20" BorderBrush="#E0E0E0" BorderThickness="1">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>

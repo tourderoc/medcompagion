@@ -1700,24 +1700,240 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
     {
         try
         {
-            var dialog = new PatientListDialog(_patientIndex);
-            dialog.Owner = this;
-            
-            if (dialog.ShowDialog() == true && dialog.SelectedPatient != null)
+            if (PatientsPanel.Visibility == Visibility.Visible)
             {
-                // Charger le dossier du patient sélectionné
-                LoadPatientAsync(dialog.SelectedPatient);
+                // Fermer le panneau
+                ClosePatientsPanel();
             }
             else
             {
-                StatusTextBlock.Text = "✓ Liste consultée";
-                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
+                // Ouvrir le panneau
+                OpenPatientsPanel();
             }
         }
         catch (Exception ex)
         {
             StatusTextBlock.Text = $"❌ Erreur: {ex.Message}";
             StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+        }
+    }
+    
+    private void OpenPatientsPanel()
+    {
+        // Charger les patients
+        LoadPatientsInPanel();
+        
+        // Afficher le panneau avec animation
+        PatientsPanelColumn.Width = new GridLength(350);
+        PatientsPanel.Visibility = Visibility.Visible;
+        
+        StatusTextBlock.Text = "📋 Panneau patients ouvert";
+        StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
+    }
+    
+    private void ClosePatientsPanel()
+    {
+        PatientsPanelColumn.Width = new GridLength(0);
+        PatientsPanel.Visibility = Visibility.Collapsed;
+        
+        StatusTextBlock.Text = "✓ Panneau patients fermé";
+        StatusTextBlock.Foreground = new SolidColorBrush(Colors.Gray);
+    }
+    
+    private void ClosePatientsPanel_Click(object sender, RoutedEventArgs e)
+    {
+        ClosePatientsPanel();
+    }
+    
+    private void LoadPatientsInPanel()
+    {
+        try
+        {
+            var allPatients = _patientIndex.GetAllPatients();
+            var patientDisplayList = new List<PatientDisplayInfo>();
+            
+            foreach (var patient in allPatients)
+            {
+                var metadata = _patientIndex.GetMetadata(patient.Id);
+                var lastConsult = _patientIndex.GetLastConsultationDate(patient.Id);
+                var creationDate = _patientIndex.GetCreationDate(patient.Id);
+                
+                patientDisplayList.Add(new PatientDisplayInfo
+                {
+                    Patient = patient,
+                    AgeDisplay = metadata?.Age.HasValue == true ? $"{metadata.Age} ans" : "-",
+                    LastConsultDisplay = lastConsult.HasValue ? lastConsult.Value.ToString("dd/MM/yyyy") : "Jamais",
+                    CreationDisplay = creationDate.ToString("dd/MM/yyyy"),
+                    LastConsultDate = lastConsult,
+                    CreationDate = creationDate
+                });
+            }
+            
+            // Appliquer tri par défaut (Nom A→Z)
+            ApplyPatientSorting("NomAsc", patientDisplayList);
+            
+            // Mettre à jour compteur
+            UpdatePatientCount(patientDisplayList.Count);
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"❌ Erreur chargement patients: {ex.Message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+        }
+    }
+    
+    private void ApplyPatientSorting(string sortMode, List<PatientDisplayInfo> patients)
+    {
+        IEnumerable<PatientDisplayInfo> sorted = patients;
+        
+        switch (sortMode)
+        {
+            case "NomAsc":
+                sorted = patients.OrderBy(p => p.Patient.Nom).ThenBy(p => p.Patient.Prenom);
+                break;
+            case "NomDesc":
+                sorted = patients.OrderByDescending(p => p.Patient.Nom).ThenByDescending(p => p.Patient.Prenom);
+                break;
+            case "ConsultDesc":
+                sorted = patients.OrderByDescending(p => p.LastConsultDate ?? DateTime.MinValue);
+                break;
+            case "ConsultAsc":
+                sorted = patients.OrderBy(p => p.LastConsultDate ?? DateTime.MaxValue);
+                break;
+        }
+        
+        PatientsDataGrid.ItemsSource = sorted.ToList();
+    }
+    
+    private void UpdatePatientCount(int count)
+    {
+        PatientCountTextBlock.Text = count == 0 ? "Aucun patient" :
+                                     count == 1 ? "1 patient" :
+                                     $"{count} patients";
+    }
+    
+    private void PatientSortCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (PatientSortCombo.SelectedItem is ComboBoxItem item && item.Tag is string sortMode)
+        {
+            var currentList = PatientsDataGrid.ItemsSource as List<PatientDisplayInfo>;
+            if (currentList != null)
+            {
+                ApplyPatientSorting(sortMode, currentList.ToList());
+            }
+        }
+    }
+    
+    private void PatientsDataGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        bool hasSelection = PatientsDataGrid.SelectedItem != null;
+        DeletePatientButton.IsEnabled = hasSelection;
+    }
+    
+    private void PatientsDataGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (PatientsDataGrid.SelectedItem is PatientDisplayInfo displayInfo)
+        {
+            LoadPatientAsync(displayInfo.Patient);
+            ClosePatientsPanel();
+        }
+    }
+    
+    private async void DeletePatientButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (PatientsDataGrid.SelectedItem is not PatientDisplayInfo displayInfo)
+        {
+            MessageBox.Show("Veuillez sélectionner un patient.", "Information",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        
+        var patient = displayInfo.Patient;
+        
+        // Compter le contenu du dossier
+        var (noteCount, courrierCount, attestationCount, chatCount) = CountPatientContent(patient.Id);
+        
+        var message = $"⚠️ Supprimer définitivement le dossier de {patient.NomComplet} ?\n\n" +
+                     $"Contenu du dossier :\n" +
+                     $"• {noteCount} note(s) clinique(s)\n" +
+                     $"• {courrierCount} courrier(s)\n" +
+                     $"• {attestationCount} attestation(s)\n" +
+                     $"• {chatCount} échange(s) sauvegardé(s)\n\n" +
+                     $"⚠️ Cette action est IRRÉVERSIBLE !\n\n" +
+                     $"Êtes-vous sûr ?";
+        
+        var result = MessageBox.Show(message, "Confirmer la suppression",
+            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        
+        if (result == MessageBoxResult.Yes)
+        {
+            var (success, deleteMessage) = _patientIndex.DeletePatient(patient.Id);
+            
+            if (success)
+            {
+                MessageBox.Show($"✅ {deleteMessage}", "Suppression réussie",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                
+                // Recharger la liste
+                LoadPatientsInPanel();
+                
+                StatusTextBlock.Text = "✅ Patient supprimé";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+            }
+            else
+            {
+                MessageBox.Show($"❌ {deleteMessage}", "Erreur",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+    }
+    
+    private (int notes, int courriers, int attestations, int chats) CountPatientContent(string patientId)
+    {
+        try
+        {
+            var patient = _patientIndex.GetAllPatients().FirstOrDefault(p => p.Id == patientId);
+            if (patient == null)
+                return (0, 0, 0, 0);
+            
+            int noteCount = 0;
+            int courrierCount = 0;
+            int attestationCount = 0;
+            int chatCount = 0;
+            
+            // Compter notes
+            foreach (var yearDir in Directory.GetDirectories(patient.DirectoryPath)
+                .Where(d => int.TryParse(Path.GetFileName(d), out _)))
+            {
+                noteCount += Directory.GetFiles(yearDir, "*.md", SearchOption.AllDirectories).Length;
+            }
+            
+            // Compter courriers
+            var courriersDir = Path.Combine(patient.DirectoryPath, "courriers");
+            if (Directory.Exists(courriersDir))
+            {
+                courrierCount = Directory.GetFiles(courriersDir, "*.md", SearchOption.TopDirectoryOnly).Length;
+            }
+            
+            // Compter attestations
+            var attestationsDir = Path.Combine(patient.DirectoryPath, "attestations");
+            if (Directory.Exists(attestationsDir))
+            {
+                attestationCount = Directory.GetFiles(attestationsDir, "*.md", SearchOption.TopDirectoryOnly).Length;
+            }
+            
+            // Compter chats
+            var chatDir = Path.Combine(patient.DirectoryPath, "chat");
+            if (Directory.Exists(chatDir))
+            {
+                chatCount = Directory.GetFiles(chatDir, "*.json", SearchOption.TopDirectoryOnly).Length;
+            }
+            
+            return (noteCount, courrierCount, attestationCount, chatCount);
+        }
+        catch
+        {
+            return (0, 0, 0, 0);
         }
     }
     
@@ -4172,4 +4388,18 @@ patient: {_selectedPatient.NomComplet}
     }
     
     #endregion
+}
+
+/// <summary>
+/// Classe pour l'affichage des patients dans le panneau/DataGrid
+/// </summary>
+public class PatientDisplayInfo
+{
+    public PatientIndexEntry Patient { get; set; } = null!;
+    public string NomComplet => Patient.NomComplet;
+    public string AgeDisplay { get; set; } = string.Empty;
+    public string LastConsultDisplay { get; set; } = string.Empty;
+    public string CreationDisplay { get; set; } = string.Empty;
+    public DateTime? LastConsultDate { get; set; }
+    public DateTime CreationDate { get; set; }
 }
