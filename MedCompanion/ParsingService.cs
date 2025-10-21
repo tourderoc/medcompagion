@@ -40,8 +40,8 @@ namespace MedCompanion
             // Nettoyer l'entrée
             var cleanedInput = input.Replace("\r\n", "\n").Replace("\r", "\n").Trim();
             
-            // ESSAYER D'ABORD LE FORMAT EN LIGNE UNIQUE
-            // Format: "Prénom né(e) NOM H/F/M, DD/MM/YYYY (âge optionnel)"
+            // ESSAYER D'ABORD LE FORMAT EN LIGNE UNIQUE AVEC "né(e)"
+            // Format 1: "Prénom né(e) NOM H/F/M, DD/MM/YYYY (âge optionnel)"
             var singleLineRegex = new Regex(
                 @"^(.+?)\s+n[eé]\(e\)\s+([A-Z\s]+?)\s+([HFM])\s*,\s*(\d{2}[/-]\d{2}[/-]\d{4})(?:\s*\(([^)]+)\))?\s*$",
                 RegexOptions.IgnoreCase
@@ -69,6 +69,40 @@ namespace MedCompanion
                 if (singleLineMatch.Groups[5].Success)
                 {
                     result.AgeText = singleLineMatch.Groups[5].Value.Trim();
+                }
+                
+                return result;
+            }
+            
+            // ESSAYER LE FORMAT SANS "né(e)"
+            // Format 2: "NOM Prénom H/F/M, DD/MM/YYYY (âge optionnel)"
+            var singleLineNoNeeRegex = new Regex(
+                @"^([A-Z][A-Z\-]+)\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ\-\s]+?)\s+([HFM])\s*,\s*(\d{2}[/-]\d{2}[/-]\d{4})(?:\s*\(([^)]+)\))?\s*$",
+                RegexOptions.None
+            );
+            
+            var singleLineNoNeeMatch = singleLineNoNeeRegex.Match(cleanedInput);
+            if (singleLineNoNeeMatch.Success)
+            {
+                var result = new DoctolibParseResult { Success = true };
+                
+                // Groupe 1: NOM (tout en majuscules)
+                result.Nom = singleLineNoNeeMatch.Groups[1].Value.Trim().ToUpper();
+                
+                // Groupe 2: Prénom
+                result.Prenom = CapitalizeFirstLetter(singleLineNoNeeMatch.Groups[2].Value.Trim());
+                
+                // Groupe 3: Sexe (mapper M -> H)
+                var sex = singleLineNoNeeMatch.Groups[3].Value.ToUpper();
+                result.Sex = (sex == "M") ? "H" : sex;
+                
+                // Groupe 4: Date (normaliser / ou -)
+                result.Dob = singleLineNoNeeMatch.Groups[4].Value.Replace("-", "/");
+                
+                // Groupe 5: Âge optionnel
+                if (singleLineNoNeeMatch.Groups[5].Success)
+                {
+                    result.AgeText = singleLineNoNeeMatch.Groups[5].Value.Trim();
                 }
                 
                 return result;
@@ -177,7 +211,8 @@ namespace MedCompanion
         }
 
         /// <summary>
-        /// Parse un format simple "Prénom Nom" depuis la barre de saisie
+        /// Parse un format simple "Prénom Nom" ou "NOM Prénom" depuis la barre de saisie
+        /// Détecte automatiquement l'ordre en se basant sur les majuscules
         /// </summary>
         public (string? prenom, string? nom) ParseSimpleFormat(string input)
         {
@@ -190,10 +225,24 @@ namespace MedCompanion
             
             if (parts.Length >= 2)
             {
-                // Le dernier mot est le nom, le reste est le prénom
-                var prenom = string.Join(" ", parts.Take(parts.Length - 1));
-                var nom = parts.Last();
-                return (CapitalizeFirstLetter(prenom), nom.ToUpper());
+                // Détecter l'ordre basé sur les majuscules du premier mot
+                var firstWord = parts[0];
+                var isFirstWordUpperCase = firstWord == firstWord.ToUpper() && firstWord.Length > 1;
+                
+                if (isFirstWordUpperCase)
+                {
+                    // Format "NOM Prenom" (français standard: FROMENTIN David)
+                    var nom = parts[0];
+                    var prenom = string.Join(" ", parts.Skip(1));
+                    return (CapitalizeFirstLetter(prenom), nom.ToUpper());
+                }
+                else
+                {
+                    // Format "Prenom Nom" (inversé: David Fromentin)
+                    var prenom = string.Join(" ", parts.Take(parts.Length - 1));
+                    var nom = parts.Last();
+                    return (CapitalizeFirstLetter(prenom), nom.ToUpper());
+                }
             }
             
             // Si un seul mot, on considère que c'est le nom

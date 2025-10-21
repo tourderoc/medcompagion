@@ -1,0 +1,431 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Tasks;
+using MedCompanion.Models;
+using UglyToad.PdfPig;
+
+namespace MedCompanion.Services
+{
+    /// <summary>
+    /// Service de gestion des documents patients
+    /// </summary>
+    public class DocumentService
+    {
+        private readonly OpenAIService _aiService;
+        private const string DocumentsFolder = "documents";
+        private const string IndexFileName = "documents-index.json";
+        
+        public DocumentService(OpenAIService aiService)
+        {
+            _aiService = aiService;
+        }
+        
+        /// <summary>
+        /// Crée la structure de dossiers documents pour un patient
+        /// </summary>
+        public void EnsureDocumentStructure(string patientFolderPath)
+        {
+            var documentsPath = Path.Combine(patientFolderPath, DocumentsFolder);
+            
+            if (!Directory.Exists(documentsPath))
+            {
+                Directory.CreateDirectory(documentsPath);
+            }
+            
+            // Créer les sous-dossiers pour chaque catégorie
+            foreach (var category in DocumentCategories.All)
+            {
+                var categoryPath = Path.Combine(documentsPath, category);
+                if (!Directory.Exists(categoryPath))
+                {
+                    Directory.CreateDirectory(categoryPath);
+                }
+            }
+        }
+        
+        /// <summary>
+        /// Importe un document et l'analyse avec l'IA
+        /// </summary>
+        public async Task<(bool success, PatientDocument? document, string message)> ImportDocumentAsync(
+            string sourceFilePath, 
+            string patientFolderPath)
+        {
+            try
+            {
+                // Vérifier que le fichier existe
+                if (!File.Exists(sourceFilePath))
+                {
+                    return (false, null, "Le fichier source n'existe pas.");
+                }
+                
+                var fileInfo = new FileInfo(sourceFilePath);
+                var extension = fileInfo.Extension.ToLowerInvariant();
+                
+                // Vérifier les extensions supportées
+                var supportedExtensions = new[] { ".pdf", ".docx", ".doc", ".jpg", ".jpeg", ".png", ".txt" };
+                if (!supportedExtensions.Contains(extension))
+                {
+                    return (false, null, $"Type de fichier non supporté: {extension}");
+                }
+                
+                // Assurer la structure de dossiers
+                EnsureDocumentStructure(patientFolderPath);
+                
+                // Extraire le texte du document
+                string extractedText = await ExtractTextFromFileAsync(sourceFilePath);
+                
+                if (string.IsNullOrWhiteSpace(extractedText))
+                {
+                    return (false, null, "Impossible d'extraire le texte du document.");
+                }
+                
+                // Analyser avec l'IA pour catégorisation et nommage
+                var analysis = await AnalyzeDocumentWithAIAsync(extractedText, fileInfo.Name);
+                
+                // Créer l'objet document
+                var document = new PatientDocument
+                {
+                    FileName = analysis.suggestedName + extension,
+                    Category = analysis.category,
+                    Summary = analysis.summary,
+                    ExtractedText = extractedText,
+                    FileSizeBytes = fileInfo.Length,
+                    FileExtension = extension,
+                    DateAdded = DateTime.Now
+                };
+                
+                // Copier le fichier dans le bon dossier
+                var targetFolder = Path.Combine(patientFolderPath, DocumentsFolder, document.Category);
+                var targetPath = Path.Combine(targetFolder, document.FileName);
+                
+                // Gérer les doublons de nom
+                int counter = 1;
+                string baseFileName = Path.GetFileNameWithoutExtension(document.FileName);
+                while (File.Exists(targetPath))
+                {
+                    document.FileName = $"{baseFileName}_{counter}{extension}";
+                    targetPath = Path.Combine(targetFolder, document.FileName);
+                    counter++;
+                }
+                
+                // Copier le fichier
+                File.Copy(sourceFilePath, targetPath, false);
+                document.FilePath = targetPath;
+                
+                // Sauvegarder dans l'index
+                await SaveDocumentToIndexAsync(patientFolderPath, document);
+                
+                return (true, document, "Document importé avec succès.");
+            }
+            catch (Exception ex)
+            {
+                return (false, null, $"Erreur lors de l'import: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// Extrait le texte d'un fichier (OCR si nécessaire)
+        /// </summary>
+        private async Task<string> ExtractTextFromFileAsync(string filePath)
+        {
+            var extension = Path.GetExtension(filePath).ToLowerInvariant();
+            
+            try
+            {
+                switch (extension)
+                {
+                    case ".txt":
+                        return await File.ReadAllTextAsync(filePath);
+                    
+                    case ".docx":
+                        return await ExtractTextFromWordAsync(filePath);
+                    
+                    case ".pdf":
+                        return await ExtractTextFromPdfAsync(filePath);
+                    
+                    case ".jpg":
+                    case ".jpeg":
+                    case ".png":
+                        // TODO: Implémenter OCR (nécessite Tesseract ou Azure Vision)
+                        return "[OCR à implémenter]";
+                    
+                    default:
+                        return string.Empty;
+                }
+            }
+            catch
+            {
+                return string.Empty;
+            }
+        }
+        
+        /// <summary>
+        /// Extrait le texte d'un fichier Word (.docx)
+        /// </summary>
+        private async Task<string> ExtractTextFromWordAsync(string filePath)
+        {
+            try
+            {
+                // TODO: Implémenter extraction Word (nécessite DocumentFormat.OpenXml)
+                // Pour l'instant, retourne un placeholder
+                await Task.Delay(100);
+                return "[Extraction Word à implémenter - Installer DocumentFormat.OpenXml]";
+            }
+            catch
+            {
+                return string.Empty;
+            }
+        }
+        
+        /// <summary>
+        /// Extrait le texte d'un fichier PDF avec PdfPig
+        /// </summary>
+        private async Task<string> ExtractTextFromPdfAsync(string filePath)
+        {
+            return await Task.Run(() =>
+            {
+                try
+                {
+                    using (var document = PdfDocument.Open(filePath))
+                    {
+                        var textBuilder = new StringBuilder();
+                        
+                        foreach (var page in document.GetPages())
+                        {
+                            var pageText = page.Text;
+                            textBuilder.AppendLine(pageText);
+                            textBuilder.AppendLine(); // Séparer les pages
+                        }
+                        
+                        return textBuilder.ToString();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    // En cas d'erreur, retourner un message descriptif
+                    return $"[Erreur extraction PDF: {ex.Message}]";
+                }
+            });
+        }
+        
+        /// <summary>
+        /// Analyse un document avec l'IA pour déterminer catégorie, nom et synthèse
+        /// </summary>
+        private async Task<(string category, string suggestedName, string summary)> AnalyzeDocumentWithAIAsync(
+            string documentText, 
+            string originalFileName)
+        {
+            try
+            {
+                var prompt = $@"Analyse ce document médical et fournis:
+1. CATÉGORIE (un seul mot parmi: bilans, courriers, ordonnances, attestations, radiologies, analyses, autres)
+2. NOM_FICHIER (format: AAAA-MM-JJ_type-description sans extension)
+3. SYNTHESE (résumé en 2-3 phrases du contenu)
+
+Document:
+{documentText.Substring(0, Math.Min(documentText.Length, 2000))}
+
+Réponds uniquement au format:
+CATÉGORIE: [catégorie]
+NOM: [nom_fichier]
+SYNTHESE: [synthèse]";
+
+                var (success, response) = await _aiService.ChatAvecContexteAsync("", prompt);
+                
+                if (!success)
+                {
+                    return (DocumentCategories.Autres, 
+                            DateTime.Now.ToString("yyyy-MM-dd") + "_" + Path.GetFileNameWithoutExtension(originalFileName), 
+                            "Document médical");
+                }
+                
+                // Parser la réponse
+                var lines = response.Split('\n');
+                string category = DocumentCategories.Autres;
+                string suggestedName = DateTime.Now.ToString("yyyy-MM-dd") + "_document";
+                string summary = "Document médical";
+                
+                foreach (var line in lines)
+                {
+                    if (line.StartsWith("CATÉGORIE:", StringComparison.OrdinalIgnoreCase) ||
+                        line.StartsWith("CATEGORIE:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var cat = line.Split(':', 2)[1].Trim().ToLowerInvariant();
+                        if (DocumentCategories.All.Contains(cat))
+                            category = cat;
+                    }
+                    else if (line.StartsWith("NOM:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        suggestedName = line.Split(':', 2)[1].Trim();
+                    }
+                    else if (line.StartsWith("SYNTHESE:", StringComparison.OrdinalIgnoreCase) ||
+                             line.StartsWith("SYNTHÈSE:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        summary = line.Split(':', 2)[1].Trim();
+                    }
+                }
+                
+                return (category, suggestedName, summary);
+            }
+            catch
+            {
+                // Fallback en cas d'erreur IA
+                return (DocumentCategories.Autres, 
+                        DateTime.Now.ToString("yyyy-MM-dd") + "_" + Path.GetFileNameWithoutExtension(originalFileName), 
+                        "Document médical");
+            }
+        }
+        
+        /// <summary>
+        /// Sauvegarde un document dans l'index JSON
+        /// </summary>
+        private async Task SaveDocumentToIndexAsync(string patientFolderPath, PatientDocument document)
+        {
+            var indexPath = Path.Combine(patientFolderPath, DocumentsFolder, IndexFileName);
+            
+            List<PatientDocument> documents;
+            if (File.Exists(indexPath))
+            {
+                var json = await File.ReadAllTextAsync(indexPath);
+                documents = JsonSerializer.Deserialize<List<PatientDocument>>(json) ?? new List<PatientDocument>();
+            }
+            else
+            {
+                documents = new List<PatientDocument>();
+            }
+            
+            documents.Add(document);
+            
+            var options = new JsonSerializerOptions { WriteIndented = true };
+            var updatedJson = JsonSerializer.Serialize(documents, options);
+            await File.WriteAllTextAsync(indexPath, updatedJson);
+        }
+        
+        /// <summary>
+        /// Récupère tous les documents d'un patient
+        /// </summary>
+        public async Task<List<PatientDocument>> GetAllDocumentsAsync(string patientFolderPath)
+        {
+            var indexPath = Path.Combine(patientFolderPath, DocumentsFolder, IndexFileName);
+            
+            if (!File.Exists(indexPath))
+                return new List<PatientDocument>();
+            
+            try
+            {
+                var json = await File.ReadAllTextAsync(indexPath);
+                return JsonSerializer.Deserialize<List<PatientDocument>>(json) ?? new List<PatientDocument>();
+            }
+            catch
+            {
+                return new List<PatientDocument>();
+            }
+        }
+        
+        /// <summary>
+        /// Génère une synthèse globale de tous les documents d'un patient
+        /// </summary>
+        public async Task<string> GenerateGlobalSynthesisAsync(string patientFolderPath)
+        {
+            var documents = await GetAllDocumentsAsync(patientFolderPath);
+            
+            if (!documents.Any())
+                return "Aucun document disponible pour ce patient.";
+            
+            try
+            {
+                // Construire un résumé de tous les documents
+                var documentsSummary = string.Join("\n\n", documents.Select(d => 
+                    $"[{DocumentCategories.GetDisplayName(d.Category)}] {d.FileName} ({d.DateAddedDisplay})\n{d.Summary}"));
+                
+                var prompt = $@"Tu es un assistant médical. Génère une synthèse globale structurée de tous ces documents patients.
+
+Documents:
+{documentsSummary}
+
+Crée une synthèse en Markdown avec:
+# Synthèse Documentaire Globale
+
+## Par Catégorie
+[Regrouper par catégorie avec points clés]
+
+## Chronologie
+[Événements importants par ordre chronologique]
+
+## Points d'Attention
+[Ce qui nécessite un suivi]";
+
+                var (success, synthesis) = await _aiService.ChatAvecContexteAsync("", prompt);
+                
+                if (!success)
+                {
+                    return $"Erreur lors de la génération de la synthèse: {synthesis}";
+                }
+                
+                // Sauvegarder la synthèse
+                var synthesisPath = Path.Combine(patientFolderPath, DocumentsFolder, "synthese-globale.md");
+                await File.WriteAllTextAsync(synthesisPath, synthesis);
+                
+                return synthesis;
+            }
+            catch (Exception ex)
+            {
+                return $"Erreur lors de la génération de la synthèse: {ex.Message}";
+            }
+        }
+        
+        /// <summary>
+        /// Génère une synthèse d'un seul document spécifique
+        /// </summary>
+        public async Task<string> GenerateSingleDocumentSynthesisAsync(PatientDocument document)
+        {
+            if (document == null)
+                return "Aucun document fourni.";
+            
+            try
+            {
+                var prompt = $@"Tu es un assistant médical. Analyse ce document patient et génère une synthèse détaillée en Markdown.
+
+Document: {document.FileName}
+Catégorie: {DocumentCategories.GetDisplayName(document.Category)}
+Date: {document.DateAddedDisplay}
+
+Contenu extrait:
+{document.ExtractedText}
+
+Crée une synthèse structurée avec:
+# Synthèse du Document: {document.FileName}
+
+## Informations Générales
+- Type: {DocumentCategories.GetDisplayName(document.Category)}
+- Date: {document.DateAddedDisplay}
+
+## Résumé
+[Résumé détaillé du contenu]
+
+## Points Clés
+[Points importants à retenir]
+
+## Recommandations
+[Si applicable, recommandations ou suivi nécessaire]";
+
+                var (success, synthesis) = await _aiService.ChatAvecContexteAsync("", prompt);
+                
+                if (!success)
+                {
+                    return $"Erreur lors de la génération de la synthèse:\n\n{synthesis}";
+                }
+                
+                return synthesis;
+            }
+            catch (Exception ex)
+            {
+                return $"Erreur lors de la génération de la synthèse:\n\n{ex.Message}";
+            }
+        }
+    }
+}

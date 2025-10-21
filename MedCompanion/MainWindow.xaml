@@ -19,6 +19,10 @@
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="20"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
@@ -28,8 +32,76 @@
                     <TextBlock Text="Assistant Pédopsychiatrie avec IA" FontSize="12" Foreground="#7F8C8D" Margin="0,2,0,0"/>
                 </StackPanel>
                 
+                <!-- Bouton Liste Patients -->
+                <Button x:Name="ListePatientsBtn" 
+                        Grid.Column="2"
+                        Content="📋 Liste" 
+                        Height="45"
+                        Padding="20,0"
+                        FontSize="14"
+                        FontWeight="SemiBold"
+                        Background="#3498DB"
+                        Foreground="White"
+                        BorderThickness="0"
+                        Cursor="Hand"
+                        VerticalAlignment="Center"
+                        Click="ListePatientsBtn_Click">
+                    <Button.Style>
+                        <Style TargetType="Button">
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                            <Style.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter Property="Background" Value="#2980B9"/>
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                
+                <!-- Bouton Analyse des prompts -->
+                <Button x:Name="AnalysePromptsBtn" 
+                        Grid.Column="4"
+                        Content="⚙️ Prompts" 
+                        Height="45"
+                        Padding="20,0"
+                        FontSize="14"
+                        FontWeight="SemiBold"
+                        Background="#8E44AD"
+                        Foreground="White"
+                        BorderThickness="0"
+                        Cursor="Hand"
+                        VerticalAlignment="Center"
+                        Click="AnalysePromptsBtn_Click">
+                    <Button.Style>
+                        <Style TargetType="Button">
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                            <Style.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter Property="Background" Value="#2980B9"/>
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                
                 <!-- Search Bar -->
-                <Grid Grid.Column="2" VerticalAlignment="Center">
+                <Grid Grid.Column="6" VerticalAlignment="Center">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" MaxWidth="600"/>
                         <ColumnDefinition Width="10"/>
@@ -274,15 +346,49 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
-                        <RowDefinition Height="10"/>
+                        <RowDefinition Height="3"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
                     
                     <!-- Actions -->
-                    <StackPanel Grid.Row="0" Margin="0,0,0,15">
-                        <TextBlock Text="Actions" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12" Foreground="#2C3E50"/>
+                    <StackPanel Grid.Row="0" Margin="0,0,0,5">
+                        <Grid Margin="0,0,0,12">
+                            <TextBlock Text="Actions" FontSize="16" FontWeight="SemiBold" Foreground="#2C3E50" VerticalAlignment="Center"/>
+                            <Button x:Name="FermerConsultationButton" 
+                                    Content="✖️ Fermer" 
+                                    HorizontalAlignment="Right"
+                                    Height="35"
+                                    Padding="15,0"
+                                    FontSize="13"
+                                    FontWeight="SemiBold"
+                                    Background="#95A5A6"
+                                    Foreground="White"
+                                    BorderThickness="0"
+                                    Cursor="Hand"
+                                    Visibility="Collapsed"
+                                    Click="FermerConsultationButton_Click">
+                                <Button.Style>
+                                    <Style TargetType="Button">
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter Property="Background" Value="#7F8C8D"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                        </Grid>
                         
-                        <Button x:Name="StructurerButton" 
+                        <Button x:Name="StructurerButton"
                                 Content="📝 Structurer la note" 
                                 Height="45" 
                                 FontSize="14"
@@ -424,12 +530,12 @@
                     </StackPanel>
                     
                     <!-- Note brute -->
-                    <Grid Grid.Row="1">
+                    <Grid x:Name="RawNoteGrid" Grid.Row="1" MinHeight="80" MaxHeight="120">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0" Text="Note brute" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8" Foreground="#2C3E50"/>
+                        <TextBlock x:Name="RawNoteLabel" Grid.Row="0" Text="Note brute" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,4" Foreground="#2C3E50"/>
                         <Border Grid.Row="1" BorderBrush="#BDC3C7" BorderThickness="1" CornerRadius="6">
                             <TextBox x:Name="RawNoteText" 
                                      AcceptsReturn="True" 
@@ -449,18 +555,17 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0" Text="Note structurée" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8" Foreground="#2C3E50"/>
+                        <TextBlock x:Name="StructuredNoteLabel" Grid.Row="0" Text="Note structurée" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,4" Foreground="#2C3E50"/>
                         <Border Grid.Row="1" BorderBrush="#BDC3C7" BorderThickness="1" CornerRadius="6">
-                            <TextBox x:Name="StructuredNoteText" 
-                                     IsReadOnly="True"
-                                     AcceptsReturn="True" 
-                                     TextWrapping="Wrap" 
-                                     VerticalScrollBarVisibility="Visible"
-                                     HorizontalScrollBarVisibility="Disabled"
-                                     Background="#FAFAFA"
-                                     FontSize="13"
-                                     Padding="12"
-                                     BorderThickness="0"/>
+                            <RichTextBox x:Name="StructuredNoteText" 
+                                         IsReadOnly="True"
+                                         VerticalScrollBarVisibility="Visible"
+                                         HorizontalScrollBarVisibility="Disabled"
+                                         Background="#FAFAFA"
+                                         FontSize="13"
+                                         Padding="12"
+                                         BorderThickness="0"
+                                         AcceptsTab="False"/>
                         </Border>
                     </Grid>
                 </Grid>
@@ -505,6 +610,8 @@
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="*"/>
                                     <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
                                 
                                 <Border Grid.Row="0" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="6" Margin="0,0,0,12" Background="#FAFAFA">
@@ -513,7 +620,130 @@
                                     </ScrollViewer>
                                 </Border>
                                 
-                                <Grid Grid.Row="1">
+                                <!-- Zone de suggestion contextuelle -->
+                                <Border x:Name="SuggestionBanner" 
+                                        Grid.Row="1"
+                                        Visibility="Collapsed"
+                                        Background="#E3F2FD"
+                                        BorderBrush="#90CAF9"
+                                        BorderThickness="2"
+                                        CornerRadius="6"
+                                        Padding="12"
+                                        Margin="0,0,0,8">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+                                        
+                                        <!-- Titre + fermer -->
+                                        <Grid Grid.Row="0">
+                                            <TextBlock x:Name="SuggestionTitle" 
+                                                       Text="💡 Suggestion détectée"
+                                                       FontWeight="SemiBold"
+                                                       FontSize="13"
+                                                       Foreground="#1976D2"/>
+                                            <Button x:Name="CloseSuggestionBtn"
+                                                    Content="✕"
+                                                    Width="24"
+                                                    Height="24"
+                                                    HorizontalAlignment="Right"
+                                                    FontSize="14"
+                                                    FontWeight="Bold"
+                                                    Background="Transparent"
+                                                    Foreground="#666666"
+                                                    BorderThickness="0"
+                                                    Cursor="Hand">
+                                                <Button.Style>
+                                                    <Style TargetType="Button">
+                                                        <Style.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter Property="Foreground" Value="#E74C3C"/>
+                                                            </Trigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                        </Grid>
+                                        
+                                        <!-- Explication -->
+                                        <TextBlock Grid.Row="1" 
+                                                   x:Name="SuggestionExplanation"
+                                                   TextWrapping="Wrap"
+                                                   FontSize="12"
+                                                   Foreground="#424242"
+                                                   Margin="0,8,0,8"/>
+                                        
+                                        <!-- Boutons action -->
+                                        <StackPanel Grid.Row="2" 
+                                                    Orientation="Horizontal"
+                                                    HorizontalAlignment="Right">
+                                            <Button x:Name="ChooseTemplateBtn" 
+                                                    Content="📝 Choisir modèle"
+                                                    Height="32"
+                                                    Padding="12,0"
+                                                    FontSize="12"
+                                                    FontWeight="SemiBold"
+                                                    Background="#3498DB"
+                                                    Foreground="White"
+                                                    BorderThickness="0"
+                                                    Cursor="Hand"
+                                                    Margin="0,0,6,0">
+                                                <Button.Style>
+                                                    <Style TargetType="Button">
+                                                        <Setter Property="Template">
+                                                            <Setter.Value>
+                                                                <ControlTemplate TargetType="Button">
+                                                                    <Border Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                    </Border>
+                                                                </ControlTemplate>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                        <Style.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter Property="Background" Value="#2980B9"/>
+                                                            </Trigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                            
+                                            <Button x:Name="IgnoreSuggestionBtn" 
+                                                    Content="✗ Ignorer"
+                                                    Height="32"
+                                                    Padding="12,0"
+                                                    FontSize="12"
+                                                    FontWeight="SemiBold"
+                                                    Background="#95A5A6"
+                                                    Foreground="White"
+                                                    BorderThickness="0"
+                                                    Cursor="Hand">
+                                                <Button.Style>
+                                                    <Style TargetType="Button">
+                                                        <Setter Property="Template">
+                                                            <Setter.Value>
+                                                                <ControlTemplate TargetType="Button">
+                                                                    <Border Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                    </Border>
+                                                                </ControlTemplate>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                        <Style.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter Property="Background" Value="#7F8C8D"/>
+                                                            </Trigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                                
+                                <Grid Grid.Row="2">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="10"/>
@@ -564,6 +794,120 @@
                                         </Button.Style>
                                     </Button>
                                 </Grid>
+                                
+                                <!-- Section Échanges sauvegardés -->
+                                <StackPanel Grid.Row="3" Margin="0,15,0,0">
+                                    <TextBlock Text="📚 Échanges sauvegardés" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,8" Foreground="#2C3E50"/>
+                                    
+                                    <Border BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="6" MaxHeight="150">
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                            <ListBox x:Name="SavedExchangesList"
+                                                     BorderThickness="0"
+                                                     Background="Transparent"
+                                                     ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                                                <ListBox.ItemContainerStyle>
+                                                    <Style TargetType="ListBoxItem">
+                                                        <Setter Property="Padding" Value="8"/>
+                                                        <Setter Property="Margin" Value="2"/>
+                                                        <Setter Property="Template">
+                                                            <Setter.Value>
+                                                                <ControlTemplate TargetType="ListBoxItem">
+                                                                    <Border x:Name="Border" 
+                                                                            Background="{TemplateBinding Background}" 
+                                                                            Padding="{TemplateBinding Padding}"
+                                                                            BorderBrush="#E0E0E0"
+                                                                            BorderThickness="1"
+                                                                            CornerRadius="6">
+                                                                        <ContentPresenter/>
+                                                                    </Border>
+                                                                    <ControlTemplate.Triggers>
+                                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                                            <Setter TargetName="Border" Property="Background" Value="#F5F5F5"/>
+                                                                        </Trigger>
+                                                                        <Trigger Property="IsSelected" Value="True">
+                                                                            <Setter TargetName="Border" Property="Background" Value="#E3F2FD"/>
+                                                                            <Setter TargetName="Border" Property="BorderBrush" Value="#90CAF9"/>
+                                                                        </Trigger>
+                                                                    </ControlTemplate.Triggers>
+                                                                </ControlTemplate>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                    </Style>
+                                                </ListBox.ItemContainerStyle>
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding DisplayLabel}" FontSize="11" FontWeight="SemiBold" Foreground="#3498DB" TextWrapping="Wrap"/>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                        </ScrollViewer>
+                                    </Border>
+                                    
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                                        <Button x:Name="ViewSavedExchangeBtn" 
+                                                Content="👁️ Consulter" 
+                                                Height="35"
+                                                Padding="15,0"
+                                                FontSize="12"
+                                                FontWeight="SemiBold"
+                                                Background="#3498DB"
+                                                Foreground="White"
+                                                BorderThickness="0"
+                                                Cursor="Hand"
+                                                Margin="0,0,8,0">
+                                            <Button.Style>
+                                                <Style TargetType="Button">
+                                                    <Setter Property="Template">
+                                                        <Setter.Value>
+                                                            <ControlTemplate TargetType="Button">
+                                                                <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                </Border>
+                                                            </ControlTemplate>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                    <Style.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter Property="Background" Value="#2980B9"/>
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                        
+                                        <Button x:Name="DeleteSavedExchangeBtn" 
+                                                Content="🗑️ Effacer" 
+                                                Height="35"
+                                                Padding="15,0"
+                                                FontSize="12"
+                                                FontWeight="SemiBold"
+                                                Background="#E74C3C"
+                                                Foreground="White"
+                                                BorderThickness="0"
+                                                Cursor="Hand">
+                                            <Button.Style>
+                                                <Style TargetType="Button">
+                                                    <Setter Property="Template">
+                                                        <Setter.Value>
+                                                            <ControlTemplate TargetType="Button">
+                                                                <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                </Border>
+                                                            </ControlTemplate>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                    <Style.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter Property="Background" Value="#C0392B"/>
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                    </StackPanel>
+                                </StackPanel>
                             </Grid>
                         </TabItem>
                         
@@ -572,14 +916,99 @@
                             <Grid Margin="0,10,0,0">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="10"/>
                                     <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="2*"/>
+                                    <RowDefinition Height="10"/>
+                                    <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
                                 
+                                <!-- ComboBox Courrier type -->
+                                <Grid Grid.Row="0" Margin="0,0,0,15">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    
+                                    <TextBlock Grid.Row="0" Text="📝 Courrier type" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,8" Foreground="#2C3E50"/>
+                                    
+                                    <CheckBox x:Name="AutoAdaptAIToggle"
+                                              Grid.Row="1"
+                                              Content="⚡ Adapter automatiquement avec l'IA"
+                                              IsChecked="True"
+                                              FontSize="12"
+                                              Foreground="#34495E"
+                                              Margin="0,0,0,8"
+                                              VerticalContentAlignment="Center"/>
+                                    
+                                    <ComboBox x:Name="TemplateLetterCombo"
+                                              Grid.Row="2"
+                                              Height="40"
+                                              FontSize="13"
+                                              Padding="10"
+                                              Background="White"
+                                              BorderBrush="#BDC3C7"
+                                              BorderThickness="1">
+                                        <ComboBox.Style>
+                                            <Style TargetType="ComboBox">
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="ComboBox">
+                                                            <Grid>
+                                                                <ToggleButton x:Name="ToggleButton"
+                                                                              Grid.Column="2"
+                                                                              Focusable="False"
+                                                                              IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                                                              ClickMode="Press"
+                                                                              Background="{TemplateBinding Background}"
+                                                                              BorderBrush="{TemplateBinding BorderBrush}"
+                                                                              BorderThickness="{TemplateBinding BorderThickness}">
+                                                                    <ToggleButton.Style>
+                                                                        <Style TargetType="ToggleButton">
+                                                                            <Setter Property="Template">
+                                                                                <Setter.Value>
+                                                                                    <ControlTemplate TargetType="ToggleButton">
+                                                                                        <Border x:Name="Border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6">
+                                                                                            <Grid>
+                                                                                                <Grid.ColumnDefinitions>
+                                                                                                    <ColumnDefinition/>
+                                                                                                    <ColumnDefinition Width="20"/>
+                                                                                                </Grid.ColumnDefinitions>
+                                                                                                <ContentPresenter Grid.Column="0" Margin="10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                                                                                <Path x:Name="Arrow" Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Data="M 0 0 L 4 4 L 8 0 Z" Fill="#666666"/>
+                                                                                            </Grid>
+                                                                                        </Border>
+                                                                                    </ControlTemplate>
+                                                                                </Setter.Value>
+                                                                            </Setter>
+                                                                        </Style>
+                                                                    </ToggleButton.Style>
+                                                                </ToggleButton>
+                                                                <ContentPresenter x:Name="ContentSite" IsHitTestVisible="False" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" Margin="10,0,30,0" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                                                                <Popup x:Name="Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False" PopupAnimation="Slide">
+                                                                    <Grid x:Name="DropDown" SnapsToDevicePixels="True" MinWidth="{TemplateBinding ActualWidth}" MaxHeight="200">
+                                                                        <Border x:Name="DropDownBorder" Background="White" BorderBrush="#BDC3C7" BorderThickness="1" CornerRadius="6"/>
+                                                                        <ScrollViewer Margin="2" SnapsToDevicePixels="True">
+                                                                            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained"/>
+                                                                        </ScrollViewer>
+                                                                    </Grid>
+                                                                </Popup>
+                                                            </Grid>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </ComboBox.Style>
+                                        <ComboBoxItem Content="-- Sélectionner un modèle --" IsSelected="True"/>
+                                        <ComboBoxItem Content="Demande de PAP à l'établissement scolaire"/>
+                                        <ComboBoxItem Content="Feuille de route pour les parents"/>
+                                        <ComboBoxItem Content="Demande d'évaluation cardio + ECG"/>
+                                    </ComboBox>
+                                </Grid>
+                                
                                 <!-- Liste des courriers -->
-                                <Grid Grid.Row="0">
+                                <Grid Grid.Row="1">
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto"/>
                                         <RowDefinition Height="*"/>
@@ -637,7 +1066,7 @@
                                 </Grid>
                                 
                                 <!-- Boutons actions courriers -->
-                                <StackPanel Grid.Row="3" Margin="0,0,0,15">
+                                <StackPanel Grid.Row="3">
                                     <Grid Margin="0,0,0,8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
@@ -717,7 +1146,8 @@
                                             Foreground="White"
                                             BorderThickness="0"
                                             Cursor="Hand"
-                                            IsEnabled="False">
+                                            IsEnabled="False"
+                                            Margin="0,0,0,8">
                                         <Button.Style>
                                             <Style TargetType="Button">
                                                 <Setter Property="Template">
@@ -740,22 +1170,846 @@
                                             </Style>
                                         </Button.Style>
                                     </Button>
+                                    
+                                    <Button x:Name="ImprimerLetterButton" 
+                                            Content="🖨️ Imprimer" 
+                                            Height="45"
+                                            FontSize="14"
+                                            FontWeight="SemiBold"
+                                            Background="#8E44AD"
+                                            Foreground="White"
+                                            BorderThickness="0"
+                                            Cursor="Hand"
+                                            Visibility="Collapsed">
+                                        <Button.Style>
+                                            <Style TargetType="Button">
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <Border Background="{TemplateBinding Background}" CornerRadius="6">
+                                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                            </Border>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                                <Style.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter Property="Background" Value="#71368A"/>
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
                                 </StackPanel>
                                 
                                 <!-- Zone édition courrier -->
-                                <Border Grid.Row="4" BorderBrush="#BDC3C7" BorderThickness="1" CornerRadius="6">
-                                    <TextBox x:Name="LetterEditText" 
-                                             IsReadOnly="True"
-                                             AcceptsReturn="True" 
-                                             TextWrapping="Wrap" 
-                                             VerticalScrollBarVisibility="Visible"
-                                             HorizontalScrollBarVisibility="Disabled"
-                                             Background="#FAFAFA"
-                                             FontSize="13"
-                                             Padding="12"
-                                             BorderThickness="0"/>
+                                <Border Grid.Row="5" BorderBrush="#BDC3C7" BorderThickness="1" CornerRadius="6">
+                                    <RichTextBox x:Name="LetterEditText" 
+                                                 IsReadOnly="True"
+                                                 VerticalScrollBarVisibility="Visible"
+                                                 HorizontalScrollBarVisibility="Disabled"
+                                                 Background="#FAFAFA"
+                                                 FontSize="13"
+                                                 Padding="12"
+                                                 BorderThickness="0"
+                                                 AcceptsTab="False"/>
                                 </Border>
                             </Grid>
+                        </TabItem>
+                        
+                        <!-- Onglet Attestations -->
+                        <TabItem Header="📜 Attestations">
+                            <Grid Margin="0,10,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="10"/>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="10"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                
+                                <!-- Type d'attestation -->
+                                <Grid Grid.Row="0" Margin="0,0,0,15">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="10"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    
+                                    <TextBlock Grid.Row="0" Text="📋 Type d'attestation" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,8" Foreground="#2C3E50"/>
+                                    
+                                    <ComboBox x:Name="AttestationTypeCombo"
+                                              Grid.Row="1"
+                                              Height="40"
+                                              FontSize="13"
+                                              Padding="10"
+                                              Background="White"
+                                              BorderBrush="#BDC3C7"
+                                              BorderThickness="1">
+                                        <ComboBox.Style>
+                                            <Style TargetType="ComboBox">
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="ComboBox">
+                                                            <Grid>
+                                                                <ToggleButton x:Name="ToggleButton"
+                                                                              Grid.Column="2"
+                                                                              Focusable="False"
+                                                                              IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                                                              ClickMode="Press"
+                                                                              Background="{TemplateBinding Background}"
+                                                                              BorderBrush="{TemplateBinding BorderBrush}"
+                                                                              BorderThickness="{TemplateBinding BorderThickness}">
+                                                                    <ToggleButton.Style>
+                                                                        <Style TargetType="ToggleButton">
+                                                                            <Setter Property="Template">
+                                                                                <Setter.Value>
+                                                                                    <ControlTemplate TargetType="ToggleButton">
+                                                                                        <Border x:Name="Border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6">
+                                                                                            <Grid>
+                                                                                                <Grid.ColumnDefinitions>
+                                                                                                    <ColumnDefinition/>
+                                                                                                    <ColumnDefinition Width="20"/>
+                                                                                                </Grid.ColumnDefinitions>
+                                                                                                <ContentPresenter Grid.Column="0" Margin="10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                                                                                <Path x:Name="Arrow" Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Data="M 0 0 L 4 4 L 8 0 Z" Fill="#666666"/>
+                                                                                            </Grid>
+                                                                                        </Border>
+                                                                                    </ControlTemplate>
+                                                                                </Setter.Value>
+                                                                            </Setter>
+                                                                        </Style>
+                                                                    </ToggleButton.Style>
+                                                                </ToggleButton>
+                                                                <ContentPresenter x:Name="ContentSite" IsHitTestVisible="False" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" Margin="10,0,30,0" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                                                                <Popup x:Name="Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False" PopupAnimation="Slide">
+                                                                    <Grid x:Name="DropDown" SnapsToDevicePixels="True" MinWidth="{TemplateBinding ActualWidth}" MaxHeight="200">
+                                                                        <Border x:Name="DropDownBorder" Background="White" BorderBrush="#BDC3C7" BorderThickness="1" CornerRadius="6"/>
+                                                                        <ScrollViewer Margin="2" SnapsToDevicePixels="True">
+                                                                            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained"/>
+                                                                        </ScrollViewer>
+                                                                    </Grid>
+                                                                </Popup>
+                                                            </Grid>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </ComboBox.Style>
+                                        <ComboBoxItem Content="-- Sélectionner un type --" IsSelected="True"/>
+                                        <ComboBoxItem Content="🟢 Présence" Tag="Presence"/>
+                                        <ComboBoxItem Content="🔵 Suivi" Tag="Suivi"/>
+                                        <ComboBoxItem Content="🟠 Arrêt scolaire" Tag="Arret"/>
+                                        <ComboBoxItem Content="🟣 Aménagements" Tag="Amenagement"/>
+                                    </ComboBox>
+                                    
+                                    <!-- Bouton génération IA -->
+                                    <Button x:Name="GenerateCustomAttestationButton" 
+                                            Grid.Row="3"
+                                            Content="🤖 Générer attestation avec IA" 
+                                            Height="45"
+                                            FontSize="14"
+                                            FontWeight="SemiBold"
+                                            Background="#16A085"
+                                            Foreground="White"
+                                            BorderThickness="0"
+                                            Cursor="Hand"
+                                            Click="GenerateCustomAttestationButton_Click">
+                                        <Button.Style>
+                                            <Style TargetType="Button">
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <Border Background="{TemplateBinding Background}" CornerRadius="6">
+                                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                            </Border>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                                <Style.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter Property="Background" Value="#138D75"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsEnabled" Value="False">
+                                                        <Setter Property="Background" Value="#BDC3C7"/>
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                </Grid>
+                                
+                                <!-- Liste des attestations -->
+                                <Grid Grid.Row="1">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                    </Grid.RowDefinitions>
+                                    
+                                    <TextBlock Grid.Row="0" Text="📋 Attestations générées" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,8" Foreground="#2C3E50"/>
+                                    
+                                    <Border Grid.Row="1" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="6" MaxHeight="150">
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                            <ListBox x:Name="AttestationsList"
+                                                     BorderThickness="0"
+                                                     Background="Transparent"
+                                                     ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                                     MouseDoubleClick="AttestationsList_MouseDoubleClick">
+                                                <ListBox.ItemContainerStyle>
+                                                    <Style TargetType="ListBoxItem">
+                                                        <Setter Property="Padding" Value="8"/>
+                                                        <Setter Property="Margin" Value="2"/>
+                                                        <Setter Property="Template">
+                                                            <Setter.Value>
+                                                                <ControlTemplate TargetType="ListBoxItem">
+                                                                    <Border x:Name="Border" 
+                                                                            Background="{TemplateBinding Background}" 
+                                                                            Padding="{TemplateBinding Padding}"
+                                                                            BorderBrush="#E0E0E0"
+                                                                            BorderThickness="1"
+                                                                            CornerRadius="6">
+                                                                        <ContentPresenter/>
+                                                                    </Border>
+                                                                    <ControlTemplate.Triggers>
+                                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                                            <Setter TargetName="Border" Property="Background" Value="#F5F5F5"/>
+                                                                        </Trigger>
+                                                                        <Trigger Property="IsSelected" Value="True">
+                                                                            <Setter TargetName="Border" Property="Background" Value="#E3F2FD"/>
+                                                                            <Setter TargetName="Border" Property="BorderBrush" Value="#90CAF9"/>
+                                                                        </Trigger>
+                                                                    </ControlTemplate.Triggers>
+                                                                </ControlTemplate>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                    </Style>
+                                                </ListBox.ItemContainerStyle>
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding DateLabel}" FontSize="10" FontWeight="SemiBold" Foreground="#8E44AD"/>
+                                                            <TextBlock Text="{Binding TypeLabel}" FontSize="9" Foreground="#9B59B6" Margin="0,2,0,0"/>
+                                                            <TextBlock Text="{Binding Preview}" FontSize="9" Foreground="#7F8C8D" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                        </ScrollViewer>
+                                    </Border>
+                                </Grid>
+                                
+                                <!-- Zone prévisualisation -->
+                                <Border Grid.Row="3" BorderBrush="#BDC3C7" BorderThickness="1" CornerRadius="6">
+                                    <RichTextBox x:Name="AttestationPreviewText" 
+                                                 IsReadOnly="True"
+                                                 VerticalScrollBarVisibility="Visible"
+                                                 HorizontalScrollBarVisibility="Disabled"
+                                                 Background="#FAFAFA"
+                                                 FontSize="13"
+                                                 Padding="12"
+                                                 BorderThickness="0"/>
+                                </Border>
+                                
+                                <!-- Boutons actions -->
+                                <StackPanel Grid.Row="5">
+                                    <Button x:Name="GenererAttestationButton" 
+                                            Content="✨ Générer attestation" 
+                                            Height="45"
+                                            FontSize="14"
+                                            FontWeight="SemiBold"
+                                            Background="#9B59B6"
+                                            Foreground="White"
+                                            BorderThickness="0"
+                                            Cursor="Hand"
+                                            IsEnabled="False"
+                                            Margin="0,0,0,8">
+                                        <Button.Style>
+                                            <Style TargetType="Button">
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <Border Background="{TemplateBinding Background}" CornerRadius="6">
+                                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                            </Border>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                                <Style.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter Property="Background" Value="#8E44AD"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsEnabled" Value="False">
+                                                        <Setter Property="Background" Value="#BDC3C7"/>
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="8"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        
+                                        <Button x:Name="ModifierAttestationButton" 
+                                                Grid.Column="0"
+                                                Content="✏️ Modifier" 
+                                                Height="40"
+                                                FontSize="13"
+                                                FontWeight="SemiBold"
+                                                Background="#F39C12"
+                                                Foreground="White"
+                                                BorderThickness="0"
+                                                Cursor="Hand"
+                                                Visibility="Collapsed">
+                                            <Button.Style>
+                                                <Style TargetType="Button">
+                                                    <Setter Property="Template">
+                                                        <Setter.Value>
+                                                            <ControlTemplate TargetType="Button">
+                                                                <Border Background="{TemplateBinding Background}" CornerRadius="6">
+                                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                </Border>
+                                                            </ControlTemplate>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                    <Style.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter Property="Background" Value="#E67E22"/>
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                        
+                                        <Button x:Name="SupprimerAttestationButton" 
+                                                Grid.Column="2"
+                                                Content="🗑️ Supprimer" 
+                                                Height="40"
+                                                FontSize="13"
+                                                FontWeight="SemiBold"
+                                                Background="#E74C3C"
+                                                Foreground="White"
+                                                BorderThickness="0"
+                                                Cursor="Hand"
+                                                Visibility="Collapsed">
+                                            <Button.Style>
+                                                <Style TargetType="Button">
+                                                    <Setter Property="Template">
+                                                        <Setter.Value>
+                                                            <ControlTemplate TargetType="Button">
+                                                                <Border Background="{TemplateBinding Background}" CornerRadius="6">
+                                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                </Border>
+                                                            </ControlTemplate>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                    <Style.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter Property="Background" Value="#C0392B"/>
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                    </Grid>
+                                    
+                                    <Button x:Name="ImprimerAttestationButton" 
+                                            Content="🖨️ Imprimer" 
+                                            Height="40"
+                                            FontSize="13"
+                                            FontWeight="SemiBold"
+                                            Background="#16A085"
+                                            Foreground="White"
+                                            BorderThickness="0"
+                                            Cursor="Hand"
+                                            Visibility="Collapsed">
+                                        <Button.Style>
+                                            <Style TargetType="Button">
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <Border Background="{TemplateBinding Background}" CornerRadius="6">
+                                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                            </Border>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                                <Style.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter Property="Background" Value="#138D75"/>
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                        </TabItem>
+                        
+                        <!-- Onglet Documents -->
+                        <TabItem Header="📄 Documents">
+                            <Grid Margin="0,10,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="15"/>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="15"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                
+                                <!-- Zone Drag & Drop -->
+                                <Border Grid.Row="0" 
+                                        x:Name="DocDropZone"
+                                        Height="120"
+                                        Background="#E3F2FD" 
+                                        BorderBrush="#2196F3" 
+                                        BorderThickness="2"
+                                        CornerRadius="10"
+                                        AllowDrop="True"
+                                        Drop="DocDropZone_Drop"
+                                        DragOver="DocDropZone_DragOver"
+                                        DragLeave="DocDropZone_DragLeave">
+                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                        <TextBlock Text="🎯 ZONE DRAG &amp; DROP" 
+                                                  FontSize="16" 
+                                                  FontWeight="Bold" 
+                                                  Foreground="#1976D2"
+                                                  HorizontalAlignment="Center"
+                                                  Margin="0,0,0,8"/>
+                                        <TextBlock Text="Glissez vos documents ici (Word, PDF, Images)" 
+                                                  FontSize="12" 
+                                                  Foreground="#424242"
+                                                  HorizontalAlignment="Center"
+                                                  Margin="0,0,0,10"/>
+                                        <Button Content="📁 ou cliquez pour parcourir..." 
+                                               Click="DocBrowseButton_Click"
+                                               Padding="12,6"
+                                               Background="#2196F3"
+                                               Foreground="White"
+                                               BorderThickness="0"
+                                               Cursor="Hand">
+                                            <Button.Style>
+                                                <Style TargetType="Button">
+                                                    <Setter Property="Template">
+                                                        <Setter.Value>
+                                                            <ControlTemplate TargetType="Button">
+                                                                <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                </Border>
+                                                            </ControlTemplate>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                    <Style.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter Property="Background" Value="#1976D2"/>
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                    </StackPanel>
+                                </Border>
+                                
+                                <!-- Liste des documents -->
+                                <Grid Grid.Row="2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="180"/>
+                                        <ColumnDefinition Width="10"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    
+                                    <!-- Catégories -->
+                                    <Border Grid.Column="0" Background="White" CornerRadius="8" Padding="10">
+                                        <StackPanel>
+                                            <TextBlock Text="📁 Catégories" FontSize="13" FontWeight="Bold" Margin="0,0,0,8"/>
+                                            <ListBox x:Name="DocCategoriesListBox" SelectionChanged="DocCategoriesListBox_SelectionChanged">
+                                                <ListBoxItem Content="📄 Tous" Tag="all" IsSelected="True"/>
+                                                <ListBoxItem Content="📋 Bilans" Tag="bilans"/>
+                                                <ListBoxItem Content="📝 Courriers" Tag="courriers"/>
+                                                <ListBoxItem Content="⚕️ Ordonnances" Tag="ordonnances"/>
+                                                <ListBoxItem Content="📑 Attestations" Tag="attestations"/>
+                                                <ListBoxItem Content="🔬 Radiologies" Tag="radiologies"/>
+                                                <ListBoxItem Content="🧪 Analyses" Tag="analyses"/>
+                                                <ListBoxItem Content="📄 Autres" Tag="autres"/>
+                                            </ListBox>
+                                        </StackPanel>
+                                    </Border>
+                                    
+                                    <!-- Documents -->
+                                    <Border Grid.Column="2" Background="White" CornerRadius="8" Padding="15">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="*"/>
+                                            </Grid.RowDefinitions>
+                                            
+                                            <TextBlock x:Name="DocCountLabel" 
+                                                      Text="0 documents" 
+                                                      FontSize="12" 
+                                                      FontWeight="SemiBold"
+                                                      Margin="0,0,0,8"/>
+                                            
+                                            <DataGrid x:Name="DocumentsDataGrid"
+                                                     Grid.Row="1"
+                                                     AutoGenerateColumns="False"
+                                                     IsReadOnly="True"
+                                                     SelectionMode="Single"
+                                                     SelectionChanged="DocumentsDataGrid_SelectionChanged"
+                                                     MouseDoubleClick="DocumentsDataGrid_MouseDoubleClick">
+                                                <DataGrid.Columns>
+                                                    <DataGridTextColumn Header="Nom" Binding="{Binding FileName}" Width="2*"/>
+                                                    <DataGridTextColumn Header="Catégorie" Binding="{Binding Category}" Width="*"/>
+                                                    <DataGridTextColumn Header="Date" Binding="{Binding DateAddedDisplay}" Width="1.5*"/>
+                                                    <DataGridTextColumn Header="Taille" Binding="{Binding FileSizeDisplay}" Width="*"/>
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+                                        </Grid>
+                                    </Border>
+                                </Grid>
+                                
+                                <!-- Boutons -->
+                                <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button x:Name="DeleteDocumentButton"
+                                           Content="🗑️ Supprimer" 
+                                           Click="DeleteDocumentButton_Click"
+                                           Height="35"
+                                           Padding="12,0"
+                                           Margin="0,0,8,0"
+                                           FontSize="12"
+                                           Background="#E74C3C"
+                                           Foreground="White"
+                                           BorderThickness="0"
+                                           Cursor="Hand"
+                                           IsEnabled="False">
+                                        <Button.Style>
+                                            <Style TargetType="Button">
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                            </Border>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                                <Style.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter Property="Background" Value="#C0392B"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsEnabled" Value="False">
+                                                        <Setter Property="Background" Value="#BDC3C7"/>
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    
+                                    <Button x:Name="DocSynthesisButton"
+                                           Content="📄 Synthèse" 
+                                           Click="DocSynthesisButton_Click"
+                                           Height="35"
+                                           Padding="12,0"
+                                           FontSize="12"
+                                           Background="#4CAF50"
+                                           Foreground="White"
+                                           BorderThickness="0"
+                                           Cursor="Hand"
+                                           IsEnabled="False">
+                                        <Button.Style>
+                                            <Style TargetType="Button">
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                            </Border>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                                <Style.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter Property="Background" Value="#388E3C"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsEnabled" Value="False">
+                                                        <Setter Property="Background" Value="#BDC3C7"/>
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                        </TabItem>
+                        
+                        <!-- Onglet Templates -->
+                        <TabItem Header="⚙️ Templates">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
+                                <StackPanel>
+                                    <!-- Section Apprentissage -->
+                                    <Border Background="#E8F5E9" BorderBrush="#4CAF50" BorderThickness="2" CornerRadius="8" Padding="15" Margin="0,0,0,15">
+                                        <StackPanel>
+                                            <TextBlock Text="📚 Apprendre nouveau modèle" FontSize="14" FontWeight="Bold" Foreground="#2E7D32" Margin="0,0,0,10"/>
+                                            
+                                            <TextBlock Text="Collez un exemple de courrier ci-dessous :" FontSize="12" Foreground="#424242" Margin="0,0,0,5"/>
+                                            
+                                            <Border BorderBrush="#BDC3C7" BorderThickness="1" CornerRadius="6" Margin="0,0,0,10">
+                                                <TextBox x:Name="ExampleLetterTextBox"
+                                                         Height="150"
+                                                         AcceptsReturn="True"
+                                                         TextWrapping="Wrap"
+                                                         VerticalScrollBarVisibility="Auto"
+                                                         FontSize="12"
+                                                         Padding="10"
+                                                         BorderThickness="0"/>
+                                            </Border>
+                                            
+                                            <Button x:Name="AnalyzeLetterBtn"
+                                                    Content="🔍 Analyser avec l'IA"
+                                                    Height="40"
+                                                    FontSize="13"
+                                                    FontWeight="SemiBold"
+                                                    Background="#4CAF50"
+                                                    Foreground="White"
+                                                    BorderThickness="0"
+                                                    Cursor="Hand"
+                                                    Margin="0,0,0,15">
+                                                <Button.Style>
+                                                    <Style TargetType="Button">
+                                                        <Setter Property="Template">
+                                                            <Setter.Value>
+                                                                <ControlTemplate TargetType="Button">
+                                                                    <Border Background="{TemplateBinding Background}" CornerRadius="6">
+                                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                    </Border>
+                                                                </ControlTemplate>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                        <Style.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter Property="Background" Value="#388E3C"/>
+                                                            </Trigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                            
+                                            <!-- Zone résultat analyse -->
+                                            <Border x:Name="TemplateResultPanel" Visibility="Collapsed" Background="White" BorderBrush="#4CAF50" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,10">
+                                                <StackPanel>
+                                                    <TextBlock Text="✅ Template généré" FontSize="12" FontWeight="SemiBold" Foreground="#2E7D32" Margin="0,0,0,8"/>
+                                                    
+                                                    <TextBlock Text="Nom suggéré :" FontSize="11" Foreground="#666666" Margin="0,0,0,3"/>
+                                                    <TextBox x:Name="TemplateNameTextBox" Height="30" FontSize="12" Margin="0,0,0,8"/>
+                                                    
+                                                    <TextBlock Text="Variables détectées :" FontSize="11" Foreground="#666666" Margin="0,0,0,3"/>
+                                                    <TextBox x:Name="TemplateVariablesTextBox" Height="60" AcceptsReturn="True" TextWrapping="Wrap" IsReadOnly="True" FontSize="11" Margin="0,0,0,8"/>
+                                                    
+                                                    <TextBlock Text="Aperçu du template :" FontSize="11" Foreground="#666666" Margin="0,0,0,3"/>
+                                                    <Border BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4" MaxHeight="200">
+                                                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                                            <TextBox x:Name="TemplatePreviewTextBox" AcceptsReturn="True" TextWrapping="Wrap" IsReadOnly="True" FontSize="11" BorderThickness="0" Padding="5"/>
+                                                        </ScrollViewer>
+                                                    </Border>
+                                                    
+                                                    <Button x:Name="SaveTemplateBtn"
+                                                            Content="💾 Sauvegarder le template"
+                                                            Height="35"
+                                                            FontSize="12"
+                                                            FontWeight="SemiBold"
+                                                            Background="#2E7D32"
+                                                            Foreground="White"
+                                                            BorderThickness="0"
+                                                            Cursor="Hand"
+                                                            Margin="0,10,0,0">
+                                                        <Button.Style>
+                                                            <Style TargetType="Button">
+                                                                <Setter Property="Template">
+                                                                    <Setter.Value>
+                                                                        <ControlTemplate TargetType="Button">
+                                                                            <Border Background="{TemplateBinding Background}" CornerRadius="6">
+                                                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                            </Border>
+                                                                        </ControlTemplate>
+                                                                    </Setter.Value>
+                                                                </Setter>
+                                                                <Style.Triggers>
+                                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                                        <Setter Property="Background" Value="#1B5E20"/>
+                                                                    </Trigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Button.Style>
+                                                    </Button>
+                                                </StackPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+                                    
+                                    <!-- Section Gestion -->
+                                    <Border Background="#FFF3E0" BorderBrush="#FF9800" BorderThickness="2" CornerRadius="8" Padding="15">
+                                        <StackPanel>
+                                            <TextBlock Text="📋 Gestion des templates" FontSize="14" FontWeight="Bold" Foreground="#E65100" Margin="0,0,0,10"/>
+                                            
+                                            <Border BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="6" MaxHeight="300" Margin="0,0,0,10">
+                                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                                    <ListBox x:Name="CustomTemplatesList"
+                                                             BorderThickness="0"
+                                                             Background="White"
+                                                             ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                                                        <ListBox.ItemContainerStyle>
+                                                            <Style TargetType="ListBoxItem">
+                                                                <Setter Property="Padding" Value="10"/>
+                                                                <Setter Property="Margin" Value="2"/>
+                                                                <Setter Property="Template">
+                                                                    <Setter.Value>
+                                                                        <ControlTemplate TargetType="ListBoxItem">
+                                                                            <Border x:Name="Border" 
+                                                                                    Background="{TemplateBinding Background}" 
+                                                                                    Padding="{TemplateBinding Padding}"
+                                                                                    BorderBrush="#E0E0E0"
+                                                                                    BorderThickness="1"
+                                                                                    CornerRadius="6">
+                                                                                <ContentPresenter/>
+                                                                            </Border>
+                                                                            <ControlTemplate.Triggers>
+                                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                                    <Setter TargetName="Border" Property="Background" Value="#FFF8E1"/>
+                                                                                </Trigger>
+                                                                                <Trigger Property="IsSelected" Value="True">
+                                                                                    <Setter TargetName="Border" Property="Background" Value="#FFE0B2"/>
+                                                                                    <Setter TargetName="Border" Property="BorderBrush" Value="#FF9800"/>
+                                                                                </Trigger>
+                                                                            </ControlTemplate.Triggers>
+                                                                        </ControlTemplate>
+                                                                    </Setter.Value>
+                                                                </Setter>
+                                                            </Style>
+                                                        </ListBox.ItemContainerStyle>
+                                                        <ListBox.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Grid>
+                                                                    <Grid.RowDefinitions>
+                                                                        <RowDefinition Height="Auto"/>
+                                                                        <RowDefinition Height="Auto"/>
+                                                                        <RowDefinition Height="Auto"/>
+                                                                    </Grid.RowDefinitions>
+                                                                    <TextBlock Grid.Row="0" Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" Foreground="#E65100"/>
+                                                                    <TextBlock Grid.Row="1" Text="{Binding CreatedDate, StringFormat='Créé le {0:dd/MM/yyyy}'}" FontSize="10" Foreground="#666666" Margin="0,2,0,0"/>
+                                                                    <TextBlock Grid.Row="2" FontSize="10" Foreground="#999999" Margin="0,2,0,0">
+                                                                        <Run Text="Utilisé"/>
+                                                                        <Run Text="{Binding UsageCount}"/>
+                                                                        <Run Text="fois"/>
+                                                                    </TextBlock>
+                                                                </Grid>
+                                                            </DataTemplate>
+                                                        </ListBox.ItemTemplate>
+                                                    </ListBox>
+                                                </ScrollViewer>
+                                            </Border>
+                                            
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                <Button x:Name="PreviewTemplateBtn"
+                                                        Content="👁️ Prévisualiser"
+                                                        Height="35"
+                                                        Padding="12,0"
+                                                        FontSize="12"
+                                                        FontWeight="SemiBold"
+                                                        Background="#2196F3"
+                                                        Foreground="White"
+                                                        BorderThickness="0"
+                                                        Cursor="Hand"
+                                                        Margin="0,0,8,0">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button">
+                                                            <Setter Property="Template">
+                                                                <Setter.Value>
+                                                                    <ControlTemplate TargetType="Button">
+                                                                        <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                        </Border>
+                                                                    </ControlTemplate>
+                                                                </Setter.Value>
+                                                            </Setter>
+                                                            <Style.Triggers>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter Property="Background" Value="#1976D2"/>
+                                                                </Trigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                </Button>
+                                                
+                                                <Button x:Name="EditTemplateBtn"
+                                                        Content="✏️ Éditer"
+                                                        Height="35"
+                                                        Padding="12,0"
+                                                        FontSize="12"
+                                                        FontWeight="SemiBold"
+                                                        Background="#FF9800"
+                                                        Foreground="White"
+                                                        BorderThickness="0"
+                                                        Cursor="Hand"
+                                                        Margin="0,0,8,0">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button">
+                                                            <Setter Property="Template">
+                                                                <Setter.Value>
+                                                                    <ControlTemplate TargetType="Button">
+                                                                        <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                        </Border>
+                                                                    </ControlTemplate>
+                                                                </Setter.Value>
+                                                            </Setter>
+                                                            <Style.Triggers>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter Property="Background" Value="#F57C00"/>
+                                                                </Trigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                </Button>
+                                                
+                                                <Button x:Name="DeleteTemplateBtn"
+                                                        Content="🗑️ Supprimer"
+                                                        Height="35"
+                                                        Padding="12,0"
+                                                        FontSize="12"
+                                                        FontWeight="SemiBold"
+                                                        Background="#E74C3C"
+                                                        Foreground="White"
+                                                        BorderThickness="0"
+                                                        Cursor="Hand">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button">
+                                                            <Setter Property="Template">
+                                                                <Setter.Value>
+                                                                    <ControlTemplate TargetType="Button">
+                                                                        <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                        </Border>
+                                                                    </ControlTemplate>
+                                                                </Setter.Value>
+                                                            </Setter>
+                                                            <Style.Triggers>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter Property="Background" Value="#C0392B"/>
+                                                                </Trigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                </Button>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
                         </TabItem>
                     </TabControl>
                 </Grid>

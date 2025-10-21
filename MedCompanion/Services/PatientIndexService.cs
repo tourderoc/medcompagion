@@ -155,6 +155,48 @@ namespace MedCompanion.Services
                 var id = $"{metadata.Nom}_{metadata.Prenom.Replace(" ", "_")}";
                 var patientDir = Path.Combine(_patientsRoot, id);
                 
+                // DÉTECTER LES DOUBLONS POTENTIELS avant création
+                var similarPatients = _index.Where(p => 
+                    p.Id != id && // Pas le même ID
+                    (
+                        // Même nom ET prénom similaire (Gabin vs Gabin-GUILLOT)
+                        (p.Nom.Equals(metadata.Nom, StringComparison.OrdinalIgnoreCase) && 
+                         p.Prenom.Contains(metadata.Prenom, StringComparison.OrdinalIgnoreCase)) ||
+                        // Ou prénom similaire ET nom similaire  
+                        (p.Prenom.Equals(metadata.Prenom, StringComparison.OrdinalIgnoreCase) &&
+                         p.Nom.Contains(metadata.Nom, StringComparison.OrdinalIgnoreCase))
+                    )
+                ).ToList();
+                
+                // Si doublon détecté ET le nouveau patient n'a PAS de date de naissance
+                // MAIS l'ancien en a une → Proposer de compléter avec les infos de l'ancien
+                if (similarPatients.Count > 0 && string.IsNullOrEmpty(metadata.Dob))
+                {
+                    var similar = similarPatients.First();
+                    var similarMetadata = GetMetadata(similar.Id);
+                    
+                    // Si l'ancien patient a une date de naissance et/ou sexe, copier
+                    if (similarMetadata != null)
+                    {
+                        if (!string.IsNullOrEmpty(similarMetadata.Dob))
+                        {
+                            metadata.Dob = similarMetadata.Dob;
+                        }
+                        if (!string.IsNullOrEmpty(similarMetadata.Sexe) && string.IsNullOrEmpty(metadata.Sexe))
+                        {
+                            metadata.Sexe = similarMetadata.Sexe;
+                        }
+                        if (!string.IsNullOrEmpty(similarMetadata.Ecole) && string.IsNullOrEmpty(metadata.Ecole))
+                        {
+                            metadata.Ecole = similarMetadata.Ecole;
+                        }
+                        if (!string.IsNullOrEmpty(similarMetadata.Classe) && string.IsNullOrEmpty(metadata.Classe))
+                        {
+                            metadata.Classe = similarMetadata.Classe;
+                        }
+                    }
+                }
+                
                 // Créer le dossier si nécessaire
                 if (!Directory.Exists(patientDir))
                 {
@@ -212,21 +254,32 @@ namespace MedCompanion.Services
                 return null;
 
             var patientJsonPath = Path.Combine(entry.DirectoryPath, "patient.json");
-            if (!File.Exists(patientJsonPath))
-                return null;
-
-            try
+            
+            // Si le fichier patient.json existe, le charger
+            if (File.Exists(patientJsonPath))
             {
-                var json = File.ReadAllText(patientJsonPath);
-                return JsonSerializer.Deserialize<PatientMetadata>(json, new JsonSerializerOptions
+                try
                 {
-                    PropertyNameCaseInsensitive = true
-                });
+                    var json = File.ReadAllText(patientJsonPath);
+                    return JsonSerializer.Deserialize<PatientMetadata>(json, new JsonSerializerOptions
+                    {
+                        PropertyNameCaseInsensitive = true
+                    });
+                }
+                catch
+                {
+                    // Si erreur de lecture, fallback sur l'entrée d'index
+                }
             }
-            catch
+            
+            // Si pas de fichier JSON OU erreur de lecture → Construire depuis l'index
+            return new PatientMetadata
             {
-                return null;
-            }
+                Prenom = entry.Prenom,
+                Nom = entry.Nom,
+                Dob = entry.Dob,
+                Sexe = entry.Sexe
+            };
         }
 
         /// <summary>
@@ -283,6 +336,72 @@ namespace MedCompanion.Services
             return result.ToString().Normalize(NormalizationForm.FormC).ToLowerInvariant();
         }
 
+        /// <summary>
+        /// Récupère tous les patients (pour la liste complète)
+        /// </summary>
+        public List<PatientIndexEntry> GetAllPatients()
+        {
+            return _index.OrderBy(p => p.Nom).ThenBy(p => p.Prenom).ToList();
+        }
+        
+        /// <summary>
+        /// Récupère la date de création du dossier patient
+        /// </summary>
+        public DateTime GetCreationDate(string patientId)
+        {
+            var entry = _index.FirstOrDefault(p => p.Id == patientId);
+            if (entry == null)
+                return DateTime.MinValue;
+            
+            try
+            {
+                return Directory.GetCreationTime(entry.DirectoryPath);
+            }
+            catch
+            {
+                return DateTime.MinValue;
+            }
+        }
+        
+        /// <summary>
+        /// Récupère la date de la dernière consultation (note la plus récente)
+        /// </summary>
+        public DateTime? GetLastConsultationDate(string patientId)
+        {
+            var notes = GetPatientNotes(patientId);
+            return notes.Count > 0 ? notes.Max(n => n.date) : null;
+        }
+        
+        /// <summary>
+        /// Supprime un patient et tout son dossier
+        /// </summary>
+        public (bool success, string message) DeletePatient(string patientId)
+        {
+            try
+            {
+                var entry = _index.FirstOrDefault(p => p.Id == patientId);
+                if (entry == null)
+                {
+                    return (false, "Patient introuvable");
+                }
+                
+                // Supprimer le dossier complet
+                if (Directory.Exists(entry.DirectoryPath))
+                {
+                    Directory.Delete(entry.DirectoryPath, recursive: true);
+                }
+                
+                // Retirer de l'index
+                _index.Remove(entry);
+                
+                return (true, $"Dossier de {entry.NomComplet} supprimé avec succès");
+            }
+            catch (Exception ex)
+            {
+                return (false, $"Erreur suppression : {ex.Message}");
+            }
+        }
+        
         /// <summary>
         /// Récupère toutes les notes d'un patient triées par date (décroissante)
         /// </summary>

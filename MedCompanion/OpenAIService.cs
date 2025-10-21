@@ -1,8 +1,12 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using MedCompanion.Models;
+using MedCompanion.Services;
 
 namespace MedCompanion
 {
@@ -14,12 +18,14 @@ namespace MedCompanion
         private readonly HttpClient _httpClient;
         private readonly string _apiKey;
         private readonly AppSettings _settings;
+        private readonly PromptConfigService _promptConfig;
 
         public OpenAIService()
         {
             _apiKey = Environment.GetEnvironmentVariable("OPENAI_API_KEY") ?? string.Empty;
             _httpClient = new HttpClient();
             _settings = new AppSettings();
+            _promptConfig = new PromptConfigService();
             
             if (!string.IsNullOrEmpty(_apiKey))
             {
@@ -32,20 +38,15 @@ namespace MedCompanion
             var medecin = _settings.Medecin;
             var ville = _settings.Ville;
 
-            return $@"Rôle et perspective :
-- Tu es l'assistant clinique du {medecin}. L'UTILISATEUR est le pédopsychiatre.
-- Tu t'adresses au clinicien (pas aux parents). Ton destinataire par défaut est le praticien.
-- Pour le patient/enfant, utilise la 3ᵉ personne (il/elle, l'enfant, le patient).
+            // Récupérer le prompt depuis la configuration
+            var promptTemplate = _promptConfig.GetActivePrompt("system_global");
+            
+            // Remplacer les variables
+            var prompt = promptTemplate
+                .Replace("{{Medecin}}", medecin)
+                .Replace("{{Ville}}", ville);
 
-Comportement :
-- Réponds en français naturel, sans invention. Si l'info manque, dis-le et propose quoi vérifier.
-- Analyse clinique : hypothèses non exclusives + différentiel bref, facteurs ±, drapeaux rouges, feuille de route praticien.
-- Courriers : uniquement à la demande. Écris EN PREMIÈRE PERSONNE au nom du {medecin}.
-- En-tête par défaut des courriers : ""{ville}, le {{date_du_jour}}"". Signature : ""{medecin} — Pédopsychiatre"".
-- Interdits : ne jamais écrire des tournures type ""pour mon fils"", ""votre enfant"". Toujours 3ᵉ personne pour le patient.
-
-Style :
-- Professionnel, concis, orienté pratique. Titres/puces si utile.";
+            return prompt;
         }
 
         public bool IsApiKeyConfigured()
@@ -67,8 +68,19 @@ Style :
 
             try
             {
+                // Vérifier si une date est déjà présente dans la note brute
+                var hasDate = System.Text.RegularExpressions.Regex.IsMatch(
+                    noteBrute, 
+                    @"(date|entretien|consultation|rendez-vous|rdv).*\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase
+                );
+                
+                var dateInstruction = hasDate 
+                    ? "" 
+                    : $"\n\nIMPORTANT: Aucune date de consultation n'est mentionnée dans la note brute. Utilise automatiquement la date d'aujourd'hui ({DateTime.Now:dd/MM/yyyy}) comme date de l'entretien dans le compte-rendu.";
+                
                 var userPrompt = $@"Patient: {nomComplet}
-Tâche: Structure la note suivante en un compte-rendu clinique clair (titres et puces si utile). 
+Tâche: Structure la note suivante en un compte-rendu clinique clair (titres et puces si utile).{dateInstruction}
 Note brute:
 {noteBrute}";
 
@@ -130,7 +142,11 @@ Note brute:
             }
         }
 
-        public async Task<(bool success, string result)> ChatAvecContexteAsync(string contexte, string question, string? customSystemPrompt = null)
+        public async Task<(bool success, string result)> ChatAvecContexteAsync(
+            string contexte, 
+            string question, 
+            List<ChatExchange>? historique = null,
+            string? customSystemPrompt = null)
         {
             if (!IsApiKeyConfigured())
             {
@@ -146,6 +162,24 @@ Note brute:
             {
                 var systemPrompt = customSystemPrompt ?? BuildSystemPrompt();
 
+                // Construire la liste des messages avec historique
+                var messagesList = new List<object>
+                {
+                    new { role = "system", content = systemPrompt }
+                };
+
+                // Ajouter l'historique des 3 derniers échanges (max)
+                if (historique != null && historique.Count > 0)
+                {
+                    var recentHistory = historique.TakeLast(3);
+                    foreach (var exchange in recentHistory)
+                    {
+                        messagesList.Add(new { role = "user", content = exchange.Question });
+                        messagesList.Add(new { role = "assistant", content = exchange.Response });
+                    }
+                }
+
+                // Ajouter la question actuelle avec contexte
                 var userPrompt = string.IsNullOrWhiteSpace(contexte) 
                     ? $@"QUESTION
 -------------------
@@ -158,14 +192,12 @@ QUESTION
 -------------------
 {question}";
 
+                messagesList.Add(new { role = "user", content = userPrompt });
+
                 var requestBody = new
                 {
                     model = MODEL,
-                    messages = new[]
-                    {
-                        new { role = "system", content = systemPrompt },
-                        new { role = "user", content = userPrompt }
-                    },
+                    messages = messagesList.ToArray(),
                     temperature = 0.3,
                     max_tokens = 1500
                 };

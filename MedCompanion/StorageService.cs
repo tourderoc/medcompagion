@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using MedCompanion.Models;
 
 namespace MedCompanion
 {
@@ -222,6 +224,131 @@ namespace MedCompanion
             catch (Exception ex)
             {
                 return (false, $"Erreur lors de l'ouverture du dossier: {ex.Message}");
+            }
+        }
+
+        // ========== GESTION DES ÉCHANGES CHAT ==========
+
+        /// <summary>
+        /// Obtient le répertoire des échanges de chat pour un patient
+        /// </summary>
+        private string GetChatDirectory(string nomComplet)
+        {
+            var patientDir = GetPatientDirectory(nomComplet);
+            return Path.Combine(patientDir, "chat");
+        }
+
+        /// <summary>
+        /// Sauvegarde un échange de chat avec étiquette thématique
+        /// </summary>
+        public (bool success, string message, string? filePath) SaveChatExchange(
+            string nomComplet, 
+            ChatExchange exchange)
+        {
+            try
+            {
+                var chatDir = GetChatDirectory(nomComplet);
+                Directory.CreateDirectory(chatDir);
+
+                // Nettoyer l'étiquette pour le nom de fichier
+                var etiquetteSafe = exchange.Etiquette?
+                    .Replace(" ", "_")
+                    .Replace("/", "-")
+                    .Replace("\\", "-")
+                    .Replace(":", "-") ?? "chat";
+
+                var fileName = $"chat_{exchange.Timestamp:yyyy-MM-dd_HHmmss}_{etiquetteSafe}.md";
+                var filePath = Path.Combine(chatDir, fileName);
+
+                // Gérer les doublons
+                int version = 2;
+                while (File.Exists(filePath))
+                {
+                    var fileNameWithoutExt = Path.GetFileNameWithoutExtension(fileName);
+                    filePath = Path.Combine(chatDir, $"{fileNameWithoutExt}_v{version}.md");
+                    version++;
+                }
+
+                // Sauvegarder au format Markdown
+                File.WriteAllText(filePath, exchange.ToMarkdown(), Encoding.UTF8);
+
+                return (true, $"💾 Échange sauvegardé → {Path.GetFileName(filePath)}", filePath);
+            }
+            catch (Exception ex)
+            {
+                return (false, $"❌ Erreur sauvegarde: {ex.Message}", null);
+            }
+        }
+
+        /// <summary>
+        /// Récupère tous les échanges de chat sauvegardés pour un patient
+        /// </summary>
+        public List<ChatExchange> GetChatExchanges(string nomComplet)
+        {
+            var exchanges = new List<ChatExchange>();
+            
+            try
+            {
+                var chatDir = GetChatDirectory(nomComplet);
+                
+                if (!Directory.Exists(chatDir))
+                    return exchanges;
+
+                var files = Directory.GetFiles(chatDir, "chat_*.md")
+                    .OrderByDescending(f => File.GetLastWriteTime(f));
+
+                foreach (var file in files)
+                {
+                    try
+                    {
+                        var markdown = File.ReadAllText(file, Encoding.UTF8);
+                        var exchange = ChatExchange.FromMarkdown(markdown, file);
+                        
+                        if (exchange != null)
+                        {
+                            exchanges.Add(exchange);
+                        }
+                    }
+                    catch
+                    {
+                        // Ignorer les fichiers mal formatés
+                        continue;
+                    }
+                }
+            }
+            catch
+            {
+                // Retourner liste vide en cas d'erreur
+            }
+
+            return exchanges;
+        }
+
+        /// <summary>
+        /// Supprime un échange de chat sauvegardé
+        /// </summary>
+        public (bool success, string message) DeleteChatExchange(string nomComplet, string exchangeId)
+        {
+            try
+            {
+                var chatDir = GetChatDirectory(nomComplet);
+                
+                if (!Directory.Exists(chatDir))
+                    return (false, "Dossier chat introuvable");
+
+                // Chercher le fichier dont le nom (sans extension) correspond exactement à l'ID
+                var file = Directory.GetFiles(chatDir, "*.md")
+                    .FirstOrDefault(f => Path.GetFileNameWithoutExtension(f) == exchangeId);
+
+                if (file == null || !File.Exists(file))
+                    return (false, "Échange introuvable");
+
+                File.Delete(file);
+                return (true, $"🗑️ Échange supprimé");
+            }
+            catch (Exception ex)
+            {
+                return (false, $"❌ Erreur suppression: {ex.Message}");
             }
         }
     }

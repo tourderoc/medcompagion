@@ -11,6 +11,8 @@ namespace MedCompanion.Models
         public string Nom { get; set; } = string.Empty;
         public string? Dob { get; set; }  // Format: YYYY-MM-DD
         public string? Sexe { get; set; }  // H ou F
+        public string? Ecole { get; set; }  // École/Établissement
+        public string? Classe { get; set; }  // Classe/Niveau
         
         // Propriétés calculées (non sérialisées)
         public string NomComplet => $"{Prenom} {Nom}";
