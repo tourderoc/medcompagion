@@ -220,86 +220,6 @@
                         </Button.Style>
                     </Button>
                 </Grid>
-                
-                <!-- Liste Patients Récents -->
-                <Border x:Name="RecentPatientsPanel"
-                        Background="White"
-                        BorderBrush="#E0E0E0"
-                        BorderThickness="1"
-                        CornerRadius="8"
-                        Padding="15"
-                        Margin="0,15,0,0"
-                        MaxWidth="600"
-                        HorizontalAlignment="Right"
-                        Visibility="Visible">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                        </Grid.RowDefinitions>
-                        
-                        <TextBlock Grid.Row="0" 
-                                   Text="📋 Patients récents" 
-                                   FontSize="13" 
-                                   FontWeight="SemiBold" 
-                                   Foreground="#2C3E50"
-                                   Margin="0,0,0,10"/>
-                        
-                        <ListBox x:Name="RecentPatientsList"
-                                 Grid.Row="1"
-                                 BorderThickness="0"
-                                 Background="Transparent"
-                                 MaxHeight="250"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                 SelectionChanged="RecentPatientsList_SelectionChanged">
-                            <ListBox.ItemContainerStyle>
-                                <Style TargetType="ListBoxItem">
-                                    <Setter Property="Padding" Value="10"/>
-                                    <Setter Property="Margin" Value="0,0,0,5"/>
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate TargetType="ListBoxItem">
-                                                <Border x:Name="Border" 
-                                                        Background="{TemplateBinding Background}" 
-                                                        Padding="{TemplateBinding Padding}"
-                                                        BorderBrush="#E0E0E0"
-                                                        BorderThickness="1"
-                                                        CornerRadius="6"
-                                                        Cursor="Hand">
-                                                    <ContentPresenter/>
-                                                </Border>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="Border" Property="Background" Value="#E3F2FD"/>
-                                                    </Trigger>
-                                                    <Trigger Property="IsSelected" Value="True">
-                                                        <Setter TargetName="Border" Property="Background" Value="#BBDEFB"/>
-                                                        <Setter TargetName="Border" Property="BorderBrush" Value="#2196F3"/>
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
-                                </Style>
-                            </ListBox.ItemContainerStyle>
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding NomComplet}" 
-                                                   FontSize="13" 
-                                                   FontWeight="SemiBold" 
-                                                   Foreground="#1976D2"/>
-                                        <TextBlock FontSize="11" Foreground="#666666" Margin="0,2,0,0">
-                                            <Run Text="{Binding Age, StringFormat='{}{0} ans'}"/>
-                                            <Run Text=" • "/>
-                                            <Run Text="{Binding Sexe}"/>
-                                        </TextBlock>
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                    </Grid>
-                </Border>
             </Grid>
         </Border>
         
@@ -352,10 +272,11 @@
             </Grid>
         </Border>
         
-        <!-- Main Content: Panneau patients + 3 colonnes -->
+        <!-- Main Content: Colonne patients fixe + 3 colonnes -->
         <Grid Grid.Row="2" Margin="20">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="PatientsPanelColumn" Width="0"/>
+                <ColumnDefinition Width="220" MinWidth="200" MaxWidth="300"/>
+                <ColumnDefinition Width="10"/>
                 <ColumnDefinition Width="250" MinWidth="200"/>
                 <ColumnDefinition Width="10"/>
                 <ColumnDefinition Width="2*" MinWidth="400"/>
@@ -363,88 +284,37 @@
                 <ColumnDefinition Width="3*" MinWidth="600"/>
             </Grid.ColumnDefinitions>
             
-            <!-- Panneau Liste Patients (masqué par défaut) -->
+            <!-- Colonne Liste Patients (toujours visible) -->
             <Border x:Name="PatientsPanel" 
                     Grid.Column="0" 
                     Background="White" 
                     CornerRadius="8" 
-                    Padding="15" 
+                    Padding="12" 
                     BorderBrush="#E0E0E0" 
-                    BorderThickness="1"
-                    Margin="0,0,10,0">
+                    BorderThickness="1">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="10"/>
+                        <RowDefinition Height="8"/>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="10"/>
+                        <RowDefinition Height="8"/>
                         <RowDefinition Height="*"/>
-                        <RowDefinition Height="15"/>
-                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     
-                    <!-- Header avec bouton fermer -->
-                    <Grid Grid.Row="0">
-                        <TextBlock Text="📋 Liste des Patients" 
-                                   FontSize="16" 
-                                   FontWeight="Bold" 
-                                   Foreground="#2C3E50"
-                                   VerticalAlignment="Center"/>
-                        <Button x:Name="ClosePanelButton" 
-                                Content="✖" 
-                                Width="30"
-                                Height="30"
-                                FontSize="16"
-                                FontWeight="Bold"
-                                Background="Transparent"
-                                Foreground="#666666"
-                                BorderThickness="0"
-                                Cursor="Hand"
-                                HorizontalAlignment="Right"
-                                Click="ClosePatientsPanel_Click">
-                            <Button.Style>
-                                <Style TargetType="Button">
-                                    <Style.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter Property="Foreground" Value="#E74C3C"/>
-                                        </Trigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Button.Style>
-                        </Button>
-                    </Grid>
+                    <!-- Header simple -->
+                    <TextBlock Grid.Row="0"
+                               Text="📋 PATIENTS" 
+                               FontSize="14" 
+                               FontWeight="Bold" 
+                               Foreground="#2C3E50"/>
                     
-                    <!-- Tri + Compteur -->
-                    <Grid Grid.Row="2">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="10"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        
-                        <ComboBox x:Name="PatientSortCombo"
-                                  Grid.Column="0"
-                                  Height="35"
-                                  FontSize="12"
-                                  Padding="8"
-                                  Background="White"
-                                  BorderBrush="#BDC3C7"
-                                  BorderThickness="1"
-                                  SelectionChanged="PatientSortCombo_SelectionChanged">
-                            <ComboBoxItem Content="🔤 Nom A→Z" IsSelected="True" Tag="NomAsc"/>
-                            <ComboBoxItem Content="🔤 Nom Z→A" Tag="NomDesc"/>
-                            <ComboBoxItem Content="📅 Consultation ↓" Tag="ConsultDesc"/>
-                            <ComboBoxItem Content="📅 Consultation ↑" Tag="ConsultAsc"/>
-                        </ComboBox>
-                        
-                        <TextBlock x:Name="PatientCountTextBlock"
-                                   Grid.Column="2"
-                                   Text="0 patients"
-                                   FontSize="12"
-                                   FontWeight="SemiBold"
-                                   VerticalAlignment="Center"
-                                   Foreground="#7F8C8D"/>
-                    </Grid>
+                    <!-- Compteur -->
+                    <TextBlock Grid.Row="2"
+                               x:Name="PatientCountTextBlock"
+                               Text="0 patients"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               Foreground="#7F8C8D"/>
                     
                     <!-- DataGrid patients -->
                     <Border Grid.Row="4" 

@@ -177,44 +177,11 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         await _patientIndex.ScanAsync();
         _patientIndex.StartWatching();
         
-        // Initialiser la liste des patients récents
-        RefreshRecentPatientsList();
+        // Charger automatiquement tous les patients dans le panneau fixe
+        LoadPatientsInPanel();
         
         StatusTextBlock.Text = "✓ Prêt";
         StatusTextBlock.Foreground = new SolidColorBrush(Colors.Gray);
-    }
-    
-    /// <summary>
-    /// Rafraîchit la liste des 5 derniers patients consultés
-    /// </summary>
-    private void RefreshRecentPatientsList()
-    {
-        var recentPatients = _patientIndex.GetRecentPatients();
-        
-        if (RecentPatientsList != null)
-        {
-            RecentPatientsList.ItemsSource = recentPatients;
-            
-            // Masquer le panneau si aucun patient récent
-            if (RecentPatientsPanel != null)
-            {
-                RecentPatientsPanel.Visibility = recentPatients.Count > 0 
-                    ? Visibility.Visible 
-                    : Visibility.Collapsed;
-            }
-        }
-    }
-    
-    /// <summary>
-    /// Gestionnaire de sélection dans la liste des patients récents
-    /// </summary>
-    private void RecentPatientsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (RecentPatientsList.SelectedItem is PatientIndexEntry patient)
-        {
-            LoadPatientAsync(patient);
-            RecentPatientsList.SelectedItem = null; // Désélectionner après chargement
-        }
     }
 
     private void WireSearchEvents()
@@ -1203,12 +1170,6 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         
         _selectedPatient = patient;
         
-        // Ajouter aux patients récents
-        _patientIndex.AddRecentPatient(patient.Id);
-        
-        // Rafraîchir la liste des patients récents
-        RefreshRecentPatientsList();
-        
         // Afficher carte
         PatientCardPanel.Visibility = Visibility.Visible;
         
@@ -1769,51 +1730,6 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         }
     }
     
-    private void OpenPatientsPanel()
-    {
-        try
-        {
-            System.Diagnostics.Debug.WriteLine("[OpenPatientsPanel] Début ouverture...");
-            
-            // Charger les patients
-            LoadPatientsInPanel();
-            
-            System.Diagnostics.Debug.WriteLine("[OpenPatientsPanel] Patients chargés, affichage du panneau...");
-            
-            // Afficher le panneau en changeant uniquement la largeur
-            PatientsPanelColumn.Width = new GridLength(350);
-            
-            // IMPORTANT: Forcer WPF à mettre à jour le layout visuel
-            this.UpdateLayout();
-            
-            System.Diagnostics.Debug.WriteLine($"[OpenPatientsPanel] Panneau affiché: Width={PatientsPanelColumn.Width}");
-            
-            StatusTextBlock.Text = "📋 Panneau patients ouvert";
-            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"[OpenPatientsPanel] ERREUR: {ex.Message}");
-            throw;
-        }
-    }
-    
-    private void ClosePatientsPanel()
-    {
-        PatientsPanelColumn.Width = new GridLength(0);
-        
-        // Forcer la mise à jour du layout
-        this.UpdateLayout();
-        
-        StatusTextBlock.Text = "✓ Panneau patients fermé";
-        StatusTextBlock.Foreground = new SolidColorBrush(Colors.Gray);
-    }
-    
-    private void ClosePatientsPanel_Click(object sender, RoutedEventArgs e)
-    {
-        ClosePatientsPanel();
-    }
-    
     private void LoadPatientsInPanel()
     {
         try
@@ -1881,18 +1797,6 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
                                      $"{count} patients";
     }
     
-    private void PatientSortCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (PatientSortCombo.SelectedItem is ComboBoxItem item && item.Tag is string sortMode)
-        {
-            var currentList = PatientsDataGrid.ItemsSource as List<PatientDisplayInfo>;
-            if (currentList != null)
-            {
-                ApplyPatientSorting(sortMode, currentList.ToList());
-            }
-        }
-    }
-    
     private void PatientsDataGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         bool hasSelection = PatientsDataGrid.SelectedItem != null;
@@ -1904,7 +1808,6 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         if (PatientsDataGrid.SelectedItem is PatientDisplayInfo displayInfo)
         {
             LoadPatientAsync(displayInfo.Patient);
-            ClosePatientsPanel();
         }
     }
     
