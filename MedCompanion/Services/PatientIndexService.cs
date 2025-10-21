@@ -16,18 +16,25 @@ namespace MedCompanion.Services
     public class PatientIndexService
     {
         private readonly string _patientsRoot;
+        private readonly string _recentPatientsPath;
         private List<PatientIndexEntry> _index = new();
         private FileSystemWatcher? _watcher;
+        private List<string> _recentPatientIds = new();
+        private const int MaxRecentPatients = 5;
 
         public PatientIndexService()
         {
             var documentsPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
             _patientsRoot = Path.Combine(documentsPath, "MedCompanion", "patients");
+            _recentPatientsPath = Path.Combine(documentsPath, "MedCompanion", "recent-patients.json");
             
             if (!Directory.Exists(_patientsRoot))
             {
                 Directory.CreateDirectory(_patientsRoot);
             }
+            
+            // Charger les patients récents
+            LoadRecentPatients();
         }
 
         /// <summary>
@@ -465,6 +472,84 @@ namespace MedCompanion.Services
             }
 
             return notes.OrderByDescending(n => n.date).ToList();
+        }
+        
+        /// <summary>
+        /// Charge la liste des patients récents depuis le fichier JSON
+        /// </summary>
+        private void LoadRecentPatients()
+        {
+            try
+            {
+                if (File.Exists(_recentPatientsPath))
+                {
+                    var json = File.ReadAllText(_recentPatientsPath);
+                    _recentPatientIds = JsonSerializer.Deserialize<List<string>>(json) ?? new List<string>();
+                }
+            }
+            catch
+            {
+                _recentPatientIds = new List<string>();
+            }
+        }
+        
+        /// <summary>
+        /// Sauvegarde la liste des patients récents dans le fichier JSON
+        /// </summary>
+        private void SaveRecentPatients()
+        {
+            try
+            {
+                var json = JsonSerializer.Serialize(_recentPatientIds, new JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(_recentPatientsPath, json, Encoding.UTF8);
+            }
+            catch
+            {
+                // Ignorer les erreurs de sauvegarde
+            }
+        }
+        
+        /// <summary>
+        /// Ajoute un patient à la liste des récents (FIFO - max 5)
+        /// </summary>
+        public void AddRecentPatient(string patientId)
+        {
+            if (string.IsNullOrEmpty(patientId))
+                return;
+            
+            // Retirer le patient s'il existe déjà (pour le remettre en premier)
+            _recentPatientIds.Remove(patientId);
+            
+            // Ajouter en premier
+            _recentPatientIds.Insert(0, patientId);
+            
+            // Limiter à MaxRecentPatients
+            if (_recentPatientIds.Count > MaxRecentPatients)
+            {
+                _recentPatientIds = _recentPatientIds.Take(MaxRecentPatients).ToList();
+            }
+            
+            // Sauvegarder
+            SaveRecentPatients();
+        }
+        
+        /// <summary>
+        /// Récupère la liste des patients récents (max 5, dans l'ordre)
+        /// </summary>
+        public List<PatientIndexEntry> GetRecentPatients()
+        {
+            var recentPatients = new List<PatientIndexEntry>();
+            
+            foreach (var patientId in _recentPatientIds)
+            {
+                var patient = _index.FirstOrDefault(p => p.Id == patientId);
+                if (patient != null)
+                {
+                    recentPatients.Add(patient);
+                }
+            }
+            
+            return recentPatients;
         }
     }
 }

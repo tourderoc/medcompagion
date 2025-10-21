@@ -1167,6 +1167,12 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         
         _selectedPatient = patient;
         
+        // Ajouter aux patients récents
+        _patientIndex.AddRecentPatient(patient.Id);
+        
+        // Rafraîchir la liste des patients récents
+        RefreshRecentPatientsList();
+        
         // Afficher carte
         PatientCardPanel.Visibility = Visibility.Visible;
         
@@ -1700,39 +1706,27 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
     {
         try
         {
-            // LOG DÉTAILLÉ
-            var widthBefore = PatientsPanelColumn.Width;
-            System.Diagnostics.Debug.WriteLine($"[CLICK] AVANT - Width={widthBefore}, Value={widthBefore.Value}, GridUnitType={widthBefore.GridUnitType}");
+            StatusTextBlock.Text = "⏳ Ouverture...";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
             
-            // Vérifications de sécurité
-            if (PatientsPanel == null || PatientsPanelColumn == null || PatientsDataGrid == null)
-            {
-                MessageBox.Show("Erreur d'initialisation du panneau patients", "Erreur", 
-                    MessageBoxButton.OK, MessageBoxImage.Error);
-                return;
-            }
+            var dialog = new PatientListDialog(_patientIndex);
+            dialog.Owner = this;
             
-            // Vérifier la largeur de la colonne au lieu de la visibilité (plus fiable)
-            if (PatientsPanelColumn.Width.Value > 0)
+            if (dialog.ShowDialog() == true && dialog.SelectedPatient != null)
             {
-                System.Diagnostics.Debug.WriteLine($"[CLICK] Détection: Width > 0 → FERMETURE");
-                // Fermer le panneau
-                ClosePatientsPanel();
+                LoadPatientAsync(dialog.SelectedPatient);
+                StatusTextBlock.Text = $"✓ Patient chargé: {dialog.SelectedPatient.NomComplet}";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
             }
             else
             {
-                System.Diagnostics.Debug.WriteLine($"[CLICK] Détection: Width = 0 → OUVERTURE");
-                // Ouvrir le panneau
-                OpenPatientsPanel();
+                StatusTextBlock.Text = "✓ Liste des patients fermée";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
             }
-            
-            // LOG APRÈS
-            var widthAfter = PatientsPanelColumn.Width;
-            System.Diagnostics.Debug.WriteLine($"[CLICK] APRÈS - Width={widthAfter}, Value={widthAfter.Value}, GridUnitType={widthAfter.GridUnitType}");
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Erreur lors de l'ouverture du panneau:\n\n{ex.Message}\n\n{ex.StackTrace}", 
+            MessageBox.Show($"Erreur lors de l'ouverture de la liste:\n\n{ex.Message}", 
                 "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
             StatusTextBlock.Text = $"❌ Erreur: {ex.Message}";
             StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
@@ -4133,6 +4127,13 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
             return;
         }
         
+        if (_selectedPatient == null || _documentService == null)
+        {
+            MessageBox.Show("Erreur: Patient ou service non initialisé.", 
+                "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+        
         var result = MessageBox.Show(
             $"Êtes-vous sûr de vouloir supprimer ce document ?\n\n" +
             $"Nom: {document.FileName}\n" +
@@ -4149,37 +4150,39 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         
         try
         {
-            if (File.Exists(document.FilePath))
+            StatusTextBlock.Text = "⏳ Suppression en cours...";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+            
+            // Utiliser la méthode du service
+            var (success, message) = await _documentService.DeleteDocumentAsync(document, _selectedPatient.DirectoryPath);
+            
+            if (success)
             {
-                File.Delete(document.FilePath);
+                // Recharger la liste des documents
+                LoadPatientDocuments();
+                
+                MessageBox.Show("✅ Document supprimé avec succès.", "Succès", 
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                
+                StatusTextBlock.Text = "✅ Document supprimé";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
             }
-            
-            var indexPath = Path.Combine(
-                Path.GetDirectoryName(document.FilePath), 
-                "documents-index.json"
-            );
-            
-            if (File.Exists(indexPath))
+            else
             {
-                var json = await File.ReadAllTextAsync(indexPath);
-                var documents = System.Text.Json.JsonSerializer.Deserialize<List<PatientDocument>>(json) ?? new List<PatientDocument>();
+                MessageBox.Show($"❌ {message}", "Erreur", 
+                    MessageBoxButton.OK, MessageBoxImage.Error);
                 
-                documents.RemoveAll(d => d.FilePath == document.FilePath);
-                
-                var options = new System.Text.Json.JsonSerializerOptions { WriteIndented = true };
-                var updatedJson = System.Text.Json.JsonSerializer.Serialize(documents, options);
-                await File.WriteAllTextAsync(indexPath, updatedJson);
+                StatusTextBlock.Text = $"❌ {message}";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
             }
-            
-            LoadPatientDocuments();
-            
-            MessageBox.Show("Document supprimé avec succès.", "Succès", 
-                MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
             MessageBox.Show($"Erreur lors de la suppression:\n\n{ex.Message}", 
                 "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+            
+            StatusTextBlock.Text = $"❌ Erreur: {ex.Message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
         }
     }
     

@@ -526,5 +526,43 @@ Crée une synthèse structurée avec:
                 return (false, $"Erreur lors de la suppression: {ex.Message}");
             }
         }
+        
+        /// <summary>
+        /// Supprime un document (fichier physique + entrée dans l'index)
+        /// </summary>
+        public async Task<(bool success, string message)> DeleteDocumentAsync(PatientDocument document, string patientFolderPath)
+        {
+            try
+            {
+                // 1. Supprimer le fichier physique
+                if (File.Exists(document.FilePath))
+                {
+                    File.Delete(document.FilePath);
+                }
+                
+                // 2. Mettre à jour l'index JSON
+                var indexPath = Path.Combine(patientFolderPath, DocumentsFolder, IndexFileName);
+                
+                if (File.Exists(indexPath))
+                {
+                    var json = await File.ReadAllTextAsync(indexPath);
+                    var documents = JsonSerializer.Deserialize<List<PatientDocument>>(json) ?? new List<PatientDocument>();
+                    
+                    // Retirer le document de la liste (comparaison par FilePath)
+                    documents.RemoveAll(d => d.FilePath == document.FilePath);
+                    
+                    // Réécrire l'index
+                    var options = new JsonSerializerOptions { WriteIndented = true };
+                    var updatedJson = JsonSerializer.Serialize(documents, options);
+                    await File.WriteAllTextAsync(indexPath, updatedJson);
+                }
+                
+                return (true, "Document supprimé avec succès.");
+            }
+            catch (Exception ex)
+            {
+                return (false, $"Erreur lors de la suppression: {ex.Message}");
+            }
+        }
     }
 }
