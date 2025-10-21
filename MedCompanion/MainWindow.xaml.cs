@@ -1740,11 +1740,10 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
             
             System.Diagnostics.Debug.WriteLine("[OpenPatientsPanel] Patients chargés, affichage du panneau...");
             
-            // Afficher le panneau avec animation
+            // Afficher le panneau en changeant uniquement la largeur
             PatientsPanelColumn.Width = new GridLength(350);
-            PatientsPanel.Visibility = Visibility.Visible;
             
-            System.Diagnostics.Debug.WriteLine($"[OpenPatientsPanel] Panneau affiché: Visibility={PatientsPanel.Visibility}, Width={PatientsPanelColumn.Width}");
+            System.Diagnostics.Debug.WriteLine($"[OpenPatientsPanel] Panneau affiché: Width={PatientsPanelColumn.Width}");
             
             StatusTextBlock.Text = "📋 Panneau patients ouvert";
             StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
@@ -1752,14 +1751,13 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"[OpenPatientsPanel] ERREUR: {ex.Message}");
-            throw; // Relancer l'exception pour qu'elle soit attrapée par le handler parent
+            throw;
         }
     }
     
     private void ClosePatientsPanel()
     {
         PatientsPanelColumn.Width = new GridLength(0);
-        PatientsPanel.Visibility = Visibility.Collapsed;
         
         StatusTextBlock.Text = "✓ Panneau patients fermé";
         StatusTextBlock.Foreground = new SolidColorBrush(Colors.Gray);
