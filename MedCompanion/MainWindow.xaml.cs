@@ -4023,6 +4023,9 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
             var syntheseFileName = $"{originalFileName}_synthese_{timestamp}.md";
             var synthesePath = Path.Combine(syntheseDir, syntheseFileName);
             
+            // Extraire le texte Markdown du FlowDocument
+            var synthesisMarkdown = MarkdownFlowDocumentConverter.FlowDocumentToMarkdown(DocSynthesisPreview.Document);
+            
             // Créer le contenu avec métadonnées
             var syntheseContent = $@"---
 document_original: {_currentSynthesizedDocument.FileName}
@@ -4030,9 +4033,7 @@ date_synthese: {DateTime.Now:dd/MM/yyyy HH:mm:ss}
 patient: {_selectedPatient.NomComplet}
 ---
 
-# Synthèse du document : {_currentSynthesizedDocument.FileName}
-
-{DocSynthesisPreview.Text}
+{synthesisMarkdown}
 ";
             
             // Sauvegarder
@@ -4067,10 +4068,8 @@ patient: {_selectedPatient.NomComplet}
     
     private void CloseSynthesisPreviewBtn_Click(object sender, RoutedEventArgs e)
     {
-        // Masquer le bouton et réinitialiser l'aperçu
-        CloseSynthesisPreviewBtn.Visibility = Visibility.Collapsed;
-        DocSynthesisPreview.Text = "Sélectionnez un document et cliquez sur 'Synthèse' pour voir l'aperçu...";
-        DocSynthesisPreview.Foreground = new SolidColorBrush(Color.FromRgb(127, 140, 141)); // Gris
+        // Masquer les boutons et réinitialiser l'aperçu
+        ResetSynthesisPreview();
     }
     
     private void DeleteSynthesisBtn_Click(object sender, RoutedEventArgs e)
