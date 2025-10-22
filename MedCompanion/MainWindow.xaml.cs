@@ -39,6 +39,9 @@ public partial class MainWindow : Window
     private bool _isCurrentContentLetter = false;
     private bool _isConsultationMode = false;
     
+    // Toggle liste patients
+    private bool _isPatientsListVisible = false;
+    
     // Référence au Grid parent pour gérer les RowDefinitions dynamiquement
     private Grid? _notesGrid;
     
@@ -1732,6 +1735,38 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         {
             StatusTextBlock.Text = $"❌ Erreur chargement patients: {ex.Message}";
             StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+        }
+    }
+    
+    // ===== TOGGLE LISTE PATIENTS =====
+    
+    private void TogglePatientsBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isPatientsListVisible)
+        {
+            // MASQUER la liste
+            PatientsPanelColumn.Width = new GridLength(0);
+            TogglePatientsBtn.Content = "▶";
+            _isPatientsListVisible = false;
+            
+            StatusTextBlock.Text = "📋 Liste patients masquée";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Gray);
+        }
+        else
+        {
+            // AFFICHER la liste
+            PatientsPanelColumn.Width = new GridLength(220);
+            TogglePatientsBtn.Content = "◀";
+            _isPatientsListVisible = true;
+            
+            // Charger les patients si ce n'est pas déjà fait
+            if (PatientsDataGrid.ItemsSource == null)
+            {
+                LoadPatientsInPanel();
+            }
+            
+            StatusTextBlock.Text = "📋 Liste patients affichée";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Gray);
         }
     }
     
