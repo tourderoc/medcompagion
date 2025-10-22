@@ -7,9 +7,10 @@ using System.Threading.Tasks;
 using MedCompanion.Models;
 using PdfPigDocument = UglyToad.PdfPig.PdfDocument;
 using UglyToad.PdfPig.AcroForms;
-using QuestPDF.Fluent;
-using QuestPDF.Helpers;
-using QuestPDF.Infrastructure;
+using PdfSharp.Pdf;
+using PdfSharp.Pdf.IO;
+using PdfSharp.Drawing;
+using PdfSharp.Fonts;
 
 namespace MedCompanion.Services
 {
@@ -413,7 +414,7 @@ namespace MedCompanion.Services
         }
 
         /// <summary>
-        /// Remplit un PDF avec les données fournies selon le mapping défini (utilise QuestPDF)
+        /// Remplit un PDF avec les données fournies selon le mapping défini (utilise PdfSharp avec FontResolver)
         /// </summary>
         /// <param name="formulaireId">ID du formulaire (MDPH, PAI, etc.)</param>
         /// <param name="data">Dictionnaire des données à insérer</param>
@@ -423,8 +424,15 @@ namespace MedCompanion.Services
         {
             try
             {
-                Console.WriteLine($"[FillPdf] === DÉBUT (QuestPDF) ===");
+                Console.WriteLine($"[FillPdf] === DÉBUT (PdfSharp + FontResolver) ===");
                 Console.WriteLine($"[FillPdf] FormID: {formulaireId}, Output: {outputPath}");
+                
+                // 0. Configurer le FontResolver personnalisé
+                if (GlobalFontSettings.FontResolver == null)
+                {
+                    GlobalFontSettings.FontResolver = new MedCompanionFontResolver();
+                    Console.WriteLine($"[FillPdf] FontResolver configuré");
+                }
                 
                 // 1. Charger le mapping des champs
                 var mappingPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "formulaires-fields-mapping.json");
@@ -465,71 +473,51 @@ namespace MedCompanion.Services
                     return string.Empty;
                 }
 
-                // 3. Lire les informations du PDF template avec PdfPig
-                int pageCount;
-                using (var pdfDoc = PdfPigDocument.Open(templatePath))
+                Console.WriteLine($"[FillPdf] Ouverture du PDF avec PdfSharp...");
+                
+                // 3. Ouvrir le PDF et écrire les données aux coordonnées spécifiées
+                using (var document = PdfReader.Open(templatePath, PdfDocumentOpenMode.Modify))
                 {
-                    pageCount = pdfDoc.NumberOfPages;
-                    Console.WriteLine($"[FillPdf] PDF template a {pageCount} page(s)");
+                    Console.WriteLine($"[FillPdf] PDF ouvert, {document.PageCount} page(s)");
+                    
+                    // 4. Pour chaque champ défini dans le mapping
+                    foreach (var field in mapping.Fields)
+                    {
+                        Console.WriteLine($"[FillPdf] Traitement champ: {field.Id} ({field.Label})");
+                        
+                        // Récupérer la valeur depuis le dictionnaire data
+                        if (!data.TryGetValue(field.Id, out var value) || string.IsNullOrWhiteSpace(value))
+                        {
+                            if (field.Required)
+                            {
+                                Console.WriteLine($"[FillPdf] Champ requis manquant: {field.Label} ({field.Id})");
+                            }
+                            continue;
+                        }
+
+                        Console.WriteLine($"[FillPdf] Valeur trouvée: '{value}' à écrire à ({field.X}, {field.Y})");
+                        
+                        // 5. Écrire le texte aux coordonnées spécifiées
+                        var page = document.Pages[field.Page - 1]; // Index 0-based
+                        using (var gfx = XGraphics.FromPdfPage(page))
+                        {
+                            // Utiliser le FontResolver qui mappe vers les polices de base PDF
+                            var font = new XFont("Helvetica", field.FontSize);
+                            var brush = XBrushes.Black;
+                            
+                            // Écrire le texte aux coordonnées
+                            gfx.DrawString(value, font, brush, new XPoint(field.X, field.Y));
+                            Console.WriteLine($"[FillPdf] ✓ Texte écrit sur page {field.Page}");
+                        }
+                    }
+
+                    // 6. Sauvegarder le PDF rempli
+                    Console.WriteLine($"[FillPdf] Sauvegarde du PDF...");
+                    document.Save(outputPath);
+                    Console.WriteLine($"[FillPdf] ✓ PDF rempli sauvegardé: {outputPath}");
                 }
 
-                // 4. Créer un PDF simple avec QuestPDF contenant les données extraites
-                Console.WriteLine($"[FillPdf] Génération PDF avec QuestPDF...");
-                
-                QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
-                
-                Document.Create(container =>
-                {
-                    container.Page(page =>
-                    {
-                        page.Size(PageSizes.A4);
-                        page.Margin(2, Unit.Centimetre);
-                        page.PageColor(Colors.White);
-                        page.DefaultTextStyle(x => x.FontSize(12));
-                        
-                        page.Header().Text($"Formulaire {formulaireId}").FontSize(20).SemiBold().FontColor(Colors.Blue.Medium);
-                        
-                        page.Content().PaddingVertical(1, Unit.Centimetre).Column(col =>
-                        {
-                            col.Spacing(10);
-                            
-                            foreach (var field in mapping.Fields)
-                            {
-                                // Récupérer la valeur
-                                if (!data.TryGetValue(field.Id, out var value) || string.IsNullOrWhiteSpace(value))
-                                {
-                                    if (field.Required)
-                                    {
-                                        Console.WriteLine($"[FillPdf] Champ requis manquant: {field.Label}");
-                                    }
-                                    continue;
-                                }
-
-                                Console.WriteLine($"[FillPdf] Ajout champ: {field.Label} = {value}");
-                                
-                                col.Item().Row(row =>
-                                {
-                                    row.RelativeItem().Column(column =>
-                                    {
-                                        column.Item().Text(field.Label).SemiBold();
-                                        column.Item().Text(value).FontSize(field.FontSize);
-                                    });
-                                });
-                            }
-                        });
-                        
-                        page.Footer().AlignCenter().Text(x =>
-                        {
-                            x.Span("Généré le ");
-                            x.Span(DateTime.Now.ToString("dd/MM/yyyy à HH:mm")).SemiBold();
-                        });
-                    });
-                })
-                .GeneratePdf(outputPath);
-
-                Console.WriteLine($"[FillPdf] ✓ PDF généré: {outputPath}");
                 Console.WriteLine($"[FillPdf] === FIN SUCCÈS ===");
-                
                 return outputPath;
             }
             catch (Exception ex)
