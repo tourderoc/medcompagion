@@ -5,8 +5,11 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using MedCompanion.Models;
-using UglyToad.PdfPig;
+using PdfPigDocument = UglyToad.PdfPig.PdfDocument;
 using UglyToad.PdfPig.AcroForms;
+using PdfSharp.Pdf;
+using PdfSharp.Pdf.IO;
+using PdfSharp.Drawing;
 
 namespace MedCompanion.Services
 {
@@ -241,7 +244,7 @@ namespace MedCompanion.Services
                     return fields;
                 }
                 
-                using (var document = PdfDocument.Open(pdfPath))
+                using (var document = PdfPigDocument.Open(pdfPath))
                 {
                     if (document.TryGetForm(out var form))
                     {
@@ -280,7 +283,7 @@ namespace MedCompanion.Services
             
             try
             {
-                using (var document = PdfDocument.Open(pdfPath))
+                using (var document = PdfPigDocument.Open(pdfPath))
                 {
                     var pageCount = document.NumberOfPages;
                     var hasForm = document.TryGetForm(out var form);
@@ -289,11 +292,22 @@ namespace MedCompanion.Services
                     
                     if (hasForm && form != null)
                     {
+                        // Compter les champs du formulaire
                         fieldCount = form.Fields.Count;
-                        // Générer des noms génériques pour l'affichage
-                        fieldNames = Enumerable.Range(1, fieldCount)
-                            .Select(i => $"Champ_{i}")
-                            .ToList();
+                        
+                        // Générer des noms de champs pour l'affichage
+                        // Note: PdfPig ne rend pas facilement accessibles les noms réels des champs
+                        // On génère donc des noms génériques pour l'affichage
+                        for (int i = 0; i < fieldCount; i++)
+                        {
+                            fieldNames.Add($"Champ_{i + 1}");
+                        }
+                        
+                        Console.WriteLine($"[GetPdfInfo] PDF: {formulaireId}, Pages: {pageCount}, Champs détectés: {fieldCount}");
+                    }
+                    else
+                    {
+                        Console.WriteLine($"[GetPdfInfo] Aucun formulaire AcroForm détecté dans {formulaireId}");
                     }
                     
                     return (pageCount, fieldCount, fieldNames, hasForm);
@@ -331,6 +345,86 @@ namespace MedCompanion.Services
             catch (Exception ex)
             {
                 Console.WriteLine($"Erreur lors de la sauvegarde du formulaire: {ex.Message}");
+                return string.Empty;
+            }
+        }
+
+        /// <summary>
+        /// Remplit un PDF avec les données fournies selon le mapping défini
+        /// </summary>
+        /// <param name="formulaireId">ID du formulaire (MDPH, PAI, etc.)</param>
+        /// <param name="data">Dictionnaire des données à insérer</param>
+        /// <param name="outputPath">Chemin du PDF de sortie</param>
+        /// <returns>Chemin du PDF rempli ou string.Empty en cas d'erreur</returns>
+        public async Task<string> FillPdfWithDataAsync(string formulaireId, Dictionary<string, string> data, string outputPath)
+        {
+            try
+            {
+                // 1. Charger le mapping des champs
+                var mappingPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "formulaires-fields-mapping.json");
+                if (!File.Exists(mappingPath))
+                {
+                    Console.WriteLine($"[FillPdf] Fichier mapping introuvable: {mappingPath}");
+                    return string.Empty;
+                }
+
+                var mappingJson = await File.ReadAllTextAsync(mappingPath);
+                var mappingConfig = JsonSerializer.Deserialize<Dictionary<string, FormulaireFieldMapping>>(mappingJson);
+                
+                if (mappingConfig == null || !mappingConfig.ContainsKey(formulaireId))
+                {
+                    Console.WriteLine($"[FillPdf] Mapping introuvable pour: {formulaireId}");
+                    return string.Empty;
+                }
+
+                var mapping = mappingConfig[formulaireId];
+                
+                // 2. Charger le PDF template
+                var templatePath = GetPdfPath(formulaireId);
+                if (string.IsNullOrEmpty(templatePath) || !File.Exists(templatePath))
+                {
+                    Console.WriteLine($"[FillPdf] PDF template introuvable: {templatePath}");
+                    return string.Empty;
+                }
+
+                // 3. Ouvrir le PDF avec PDFSharp
+                using (var document = PdfReader.Open(templatePath, PdfDocumentOpenMode.Modify))
+                {
+                    // 4. Pour chaque champ défini dans le mapping
+                    foreach (var field in mapping.Fields)
+                    {
+                        // Récupérer la valeur depuis le dictionnaire data
+                        if (!data.TryGetValue(field.Id, out var value) || string.IsNullOrWhiteSpace(value))
+                        {
+                            if (field.Required)
+                            {
+                                Console.WriteLine($"[FillPdf] Champ requis manquant: {field.Label} ({field.Id})");
+                            }
+                            continue;
+                        }
+
+                        // 5. Écrire le texte aux coordonnées spécifiées
+                        var page = document.Pages[field.Page - 1]; // Index 0-based
+                        using (var gfx = XGraphics.FromPdfPage(page))
+                        {
+                            var font = new XFont("Arial", field.FontSize);
+                            var brush = XBrushes.Black;
+                            
+                            // Convertir coordonnées (origine en haut à gauche pour PDFSharp)
+                            gfx.DrawString(value, font, brush, new XPoint(field.X, field.Y));
+                        }
+                    }
+
+                    // 6. Sauvegarder le PDF rempli
+                    document.Save(outputPath);
+                    Console.WriteLine($"[FillPdf] PDF rempli sauvegardé: {outputPath}");
+                }
+
+                return outputPath;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[FillPdf] Erreur: {ex.Message}");
                 return string.Empty;
             }
         }
