@@ -4396,12 +4396,7 @@ patient: {_selectedPatient.NomComplet}
         
         try
         {
-            // Charger les templates si pas encore fait
-            if (_formulaireService.GetAllTemplates().Count == 0)
-            {
-                _formulaireService.LoadTemplatesAsync().Wait();
-            }
-            
+            // Les templates sont déjà chargés en arrière-plan au démarrage
             // Récupérer les infos du PDF
             var (pageCount, fieldCount, fieldNames, hasForm) = _formulaireService.GetPdfInfo(formulaireId);
             
