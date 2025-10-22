@@ -4400,8 +4400,10 @@ patient: {_selectedPatient.NomComplet}
             // Récupérer les infos du PDF
             var (pageCount, fieldCount, fieldNames, hasForm) = _formulaireService.GetPdfInfo(formulaireId);
             
-            // Activer le bouton seulement si le PDF existe et a des champs
-            PreremplirFormulaireButton.IsEnabled = hasForm && _selectedPatient != null;
+            // Activer le bouton si : patient sélectionné ET PDF existe
+            // (On n'a plus besoin de champs AcroForm grâce au mapping manuel)
+            var pdfExists = _formulaireService.PdfExists(formulaireId);
+            PreremplirFormulaireButton.IsEnabled = pdfExists && _selectedPatient != null;
             
             // Afficher les infos dans la zone de preview
             var infoText = $"📄 Formulaire : {selectedItem.Content}\n\n";
