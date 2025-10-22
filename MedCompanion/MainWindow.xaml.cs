@@ -4464,7 +4464,7 @@ patient: {_selectedPatient.NomComplet}
         
         try
         {
-            StatusTextBlock.Text = "⏳ Copie du formulaire...";
+            StatusTextBlock.Text = "⏳ Pré-remplissage automatique...";
             StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
             
             PreremplirFormulaireButton.IsEnabled = false;
@@ -4481,21 +4481,65 @@ patient: {_selectedPatient.NomComplet}
                 return;
             }
             
-            // ÉTAPE 2 : Copier dans le dossier formulaires du patient
+            // ÉTAPE 2 : Préparer les données du patient
+            var metadata = _patientIndex.GetMetadata(_selectedPatient.Id);
+            
+            var data = new Dictionary<string, string>();
+            
+            // Données de base
+            if (metadata != null)
+            {
+                if (!string.IsNullOrEmpty(metadata.Nom))
+                    data["nom"] = metadata.Nom.ToUpper();
+                
+                if (!string.IsNullOrEmpty(metadata.Prenom))
+                    data["prenom"] = metadata.Prenom;
+                
+                if (!string.IsNullOrEmpty(metadata.DobFormatted))
+                    data["date_naissance"] = metadata.DobFormatted;
+            }
+            
+            // Médecin
+            data["medecin_nom"] = _settings.Medecin;
+            
+            // Date du jour
+            data["date_certificat"] = DateTime.Now.ToString("dd/MM/yyyy");
+            
+            // Pathologie et diagnostic (TODO: extraire depuis notes)
+            data["pathologie"] = "À compléter";
+            data["diagnostic"] = "À compléter";
+            
+            // ÉTAPE 3 : Créer le PDF rempli
             var outputFolder = _formulaireService.GetOrCreatePatientFormulairesFolder(_selectedPatient.Id);
             var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
-            var outputFileName = $"{formulaireId}_{timestamp}.pdf";
+            var outputFileName = $"CERFA_15695_{_selectedPatient.Nom}_{timestamp}.pdf";
             var outputPath = Path.Combine(outputFolder, outputFileName);
             
-            File.Copy(templatePath, outputPath, overwrite: true);
+            // Mapper l'ID formulaire pour le CERFA
+            var cerfaId = "CERFA_15695"; // Pour l'instant hardcodé, à adapter selon le formulaire
             
-            StatusTextBlock.Text = $"✅ Formulaire copié : {outputFileName}";
+            // ÉTAPE 4 : Appeler la nouvelle méthode overlay
+            var filledPdf = await _formulaireService.OverlayTextOnPdfAsync(
+                templatePath,
+                cerfaId,
+                data,
+                outputPath
+            );
+            
+            if (string.IsNullOrEmpty(filledPdf))
+            {
+                StatusTextBlock.Text = "❌ Erreur lors du remplissage";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+                return;
+            }
+            
+            StatusTextBlock.Text = $"✅ Formulaire rempli : {outputFileName}";
             StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
             
-            // ÉTAPE 3 : Ouvrir le PDF avec le lecteur par défaut
+            // ÉTAPE 5 : Ouvrir le PDF rempli
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
             {
-                FileName = outputPath,
+                FileName = filledPdf,
                 UseShellExecute = true
             });
             
@@ -4504,19 +4548,24 @@ patient: {_selectedPatient.NomComplet}
             
             // Afficher info à l'utilisateur
             MessageBox.Show(
-                $"✅ Formulaire ouvert !\n\n" +
-                $"📄 Le PDF vierge a été copié dans :\n" +
-                $"patients/{_selectedPatient.Id}/formulaires/{outputFileName}\n\n" +
-                $"💡 Remplissez-le manuellement, puis sauvegardez (Ctrl+S).\n" +
-                $"Le PDF restera dans le dossier patient.",
-                "Formulaire ouvert",
+                $"✅ CERFA pré-rempli automatiquement !\n\n" +
+                $"📄 Fichier : {outputFileName}\n" +
+                $"📁 Emplacement : patients/{_selectedPatient.Id}/formulaires/\n\n" +
+                $"✏️ Données remplies :\n" +
+                $"• Nom : {data.GetValueOrDefault("nom", "N/A")}\n" +
+                $"• Prénom : {data.GetValueOrDefault("prenom", "N/A")}\n" +
+                $"• Date naissance : {data.GetValueOrDefault("date_naissance", "N/A")}\n" +
+                $"• Médecin : {data.GetValueOrDefault("medecin_nom", "N/A")}\n" +
+                $"• Date : {data.GetValueOrDefault("date_certificat", "N/A")}\n\n" +
+                $"⚠️ Complétez manuellement : Pathologie, Diagnostic, Adresse",
+                "Formulaire pré-rempli",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information
             );
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Erreur : {ex.Message}", "Erreur",
+            MessageBox.Show($"Erreur : {ex.Message}\n\n{ex.StackTrace}", "Erreur",
                 MessageBoxButton.OK, MessageBoxImage.Error);
             StatusTextBlock.Text = $"❌ {ex.Message}";
             StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
