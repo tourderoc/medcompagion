@@ -424,15 +424,8 @@ namespace MedCompanion.Services
         {
             try
             {
-                Console.WriteLine($"[FillPdf] === DÉBUT (PdfSharp + FontResolver) ===");
+                Console.WriteLine($"[FillPdf] === DÉBUT (PdfSharp sans FontResolver) ===");
                 Console.WriteLine($"[FillPdf] FormID: {formulaireId}, Output: {outputPath}");
-                
-                // 0. Configurer le FontResolver personnalisé
-                if (GlobalFontSettings.FontResolver == null)
-                {
-                    GlobalFontSettings.FontResolver = new MedCompanionFontResolver();
-                    Console.WriteLine($"[FillPdf] FontResolver configuré");
-                }
                 
                 // 1. Charger le mapping des champs
                 var mappingPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "formulaires-fields-mapping.json");
@@ -501,8 +494,8 @@ namespace MedCompanion.Services
                         var page = document.Pages[field.Page - 1]; // Index 0-based
                         using (var gfx = XGraphics.FromPdfPage(page))
                         {
-                            // Utiliser le FontResolver qui mappe vers les polices de base PDF
-                            var font = new XFont("Helvetica", field.FontSize);
+                            // Utiliser une police PDF de base avec encodage WinAnsi (simple et toujours disponible)
+                            var font = new XFont("Courier", field.FontSize, XFontStyleEx.Regular, new XPdfFontOptions(PdfFontEncoding.WinAnsi));
                             var brush = XBrushes.Black;
                             
                             // Écrire le texte aux coordonnées
