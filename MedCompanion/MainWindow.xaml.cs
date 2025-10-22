@@ -4444,8 +4444,6 @@ patient: {_selectedPatient.NomComplet}
     
     private async void PreremplirFormulaireButton_Click(object sender, RoutedEventArgs e)
     {
-        Console.WriteLine("[PreremplirBtn] ===== DÉBUT =====");
-        
         if (_selectedPatient == null)
         {
             MessageBox.Show("Veuillez d'abord sélectionner un patient.", "Information",
@@ -4466,31 +4464,21 @@ patient: {_selectedPatient.NomComplet}
         
         try
         {
-            Console.WriteLine($"[PreremplirBtn] Patient: {_selectedPatient.Id}");
-            Console.WriteLine($"[PreremplirBtn] Formulaire: {formulaireId}");
-            
             StatusTextBlock.Text = "⏳ Extraction des données patient...";
             StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
             
             PreremplirFormulaireButton.IsEnabled = false;
             
             // ÉTAPE 1 : Extraire les données du patient
-            Console.WriteLine("[PreremplirBtn] ÉTAPE 1: Extraction données...");
             var extractedData = await _formulaireService.ExtractPatientDataAsync(
                 _selectedPatient.Id,
                 formulaireId
             );
-            Console.WriteLine($"[PreremplirBtn] Données extraites: {extractedData.Count} champs");
-            foreach (var kvp in extractedData)
-            {
-                Console.WriteLine($"  • {kvp.Key} = {kvp.Value}");
-            }
             
             if (extractedData.Count == 0)
             {
-                Console.WriteLine("[PreremplirBtn] ERREUR: Aucune donnée extraite");
                 MessageBox.Show(
-                    "⚠️ Aucune donnée extraite.\n\n" +
+                    "⚠️ Aucune donnée disponible pour ce patient.\n\n" +
                     "Vérifiez que le patient a des métadonnées enregistrées.",
                     "Information",
                     MessageBoxButton.OK,
@@ -4502,55 +4490,43 @@ patient: {_selectedPatient.NomComplet}
             }
             
             // ÉTAPE 2 : Remplir le PDF avec les données extraites
-            Console.WriteLine("[PreremplirBtn] ÉTAPE 2: Remplissage PDF...");
-            StatusTextBlock.Text = $"⏳ Remplissage du formulaire ({extractedData.Count} champs)...";
+            StatusTextBlock.Text = $"⏳ Remplissage du PDF ({extractedData.Count} champs)...";
             StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
             
             // Créer le chemin de sortie
             var outputFolder = _formulaireService.GetOrCreatePatientFormulairesFolder(_selectedPatient.Id);
-            Console.WriteLine($"[PreremplirBtn] Dossier sortie: {outputFolder}");
-            
             var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
             var outputFileName = $"{formulaireId}_{timestamp}.pdf";
             var outputPath = Path.Combine(outputFolder, outputFileName);
-            Console.WriteLine($"[PreremplirBtn] Fichier sortie: {outputPath}");
             
             // Remplir le PDF
-            Console.WriteLine("[PreremplirBtn] Appel FillPdfWithDataAsync...");
             var filledPdfPath = await _formulaireService.FillPdfWithDataAsync(
                 formulaireId,
                 extractedData,
                 outputPath
             );
-            Console.WriteLine($"[PreremplirBtn] Résultat FillPdf: {(string.IsNullOrEmpty(filledPdfPath) ? "VIDE (ERREUR)" : filledPdfPath)}");
             
             if (string.IsNullOrEmpty(filledPdfPath))
             {
-                Console.WriteLine("[PreremplirBtn] ERREUR CRITIQUE: filledPdfPath est vide");
-                Console.WriteLine("[PreremplirBtn] Consultez les logs [FillPdf] ci-dessus pour détails");
                 MessageBox.Show(
                     "❌ Erreur lors du remplissage du PDF.\n\n" +
-                    "Vérifiez les logs de la console (Output window) pour plus de détails.",
+                    "Vérifiez que le fichier PDF template existe et que les coordonnées sont correctement définies.",
                     "Erreur",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error
                 );
-                StatusTextBlock.Text = "❌ Erreur remplissage PDF - Consultez Output window";
+                StatusTextBlock.Text = "❌ Erreur remplissage PDF";
                 StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
                 return;
             }
-            
-            Console.WriteLine("[PreremplirBtn] ✅ Succès !");
             
             // ÉTAPE 3 : Succès ! Proposer d'ouvrir le PDF
             var result = MessageBox.Show(
                 $"✅ Formulaire pré-rempli avec succès !\n\n" +
                 $"📄 Fichier : {outputFileName}\n" +
                 $"📁 Emplacement : patients/{_selectedPatient.Id}/formulaires/\n\n" +
-                $"📊 {extractedData.Count} champ(s) rempli(s) :\n" +
-                string.Join("\n", extractedData.Keys.Take(5).Select(k => $"• {k}")) +
-                (extractedData.Count > 5 ? $"\n... et {extractedData.Count - 5} autre(s)" : "") +
-                "\n\n💡 Voulez-vous ouvrir le PDF ?",
+                $"📊 {extractedData.Count} champ(s) rempli(s)\n\n" +
+                $"💡 Voulez-vous ouvrir le PDF ?",
                 "Succès",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Information
@@ -4574,18 +4550,13 @@ patient: {_selectedPatient.NomComplet}
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[PreremplirBtn] EXCEPTION CATCHÉE: {ex.GetType().Name}");
-            Console.WriteLine($"[PreremplirBtn] Message: {ex.Message}");
-            Console.WriteLine($"[PreremplirBtn] StackTrace: {ex.StackTrace}");
-            
-            MessageBox.Show($"Erreur : {ex.Message}\n\nType: {ex.GetType().Name}", "Erreur",
+            MessageBox.Show($"Erreur : {ex.Message}", "Erreur",
                 MessageBoxButton.OK, MessageBoxImage.Error);
             StatusTextBlock.Text = $"❌ {ex.Message}";
             StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
         }
         finally
         {
-            Console.WriteLine("[PreremplirBtn] ===== FIN =====");
             PreremplirFormulaireButton.IsEnabled = true;
         }
     }

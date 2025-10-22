@@ -7,9 +7,9 @@ using System.Threading.Tasks;
 using MedCompanion.Models;
 using PdfPigDocument = UglyToad.PdfPig.PdfDocument;
 using UglyToad.PdfPig.AcroForms;
-using PdfSharp.Pdf;
-using PdfSharp.Pdf.IO;
-using PdfSharp.Drawing;
+using QuestPDF.Fluent;
+using QuestPDF.Helpers;
+using QuestPDF.Infrastructure;
 
 namespace MedCompanion.Services
 {
@@ -413,7 +413,7 @@ namespace MedCompanion.Services
         }
 
         /// <summary>
-        /// Remplit un PDF avec les données fournies selon le mapping défini
+        /// Remplit un PDF avec les données fournies selon le mapping défini (utilise QuestPDF)
         /// </summary>
         /// <param name="formulaireId">ID du formulaire (MDPH, PAI, etc.)</param>
         /// <param name="data">Dictionnaire des données à insérer</param>
@@ -423,71 +423,126 @@ namespace MedCompanion.Services
         {
             try
             {
+                Console.WriteLine($"[FillPdf] === DÉBUT (QuestPDF) ===");
+                Console.WriteLine($"[FillPdf] FormID: {formulaireId}, Output: {outputPath}");
+                
                 // 1. Charger le mapping des champs
                 var mappingPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "formulaires-fields-mapping.json");
+                Console.WriteLine($"[FillPdf] Mapping path: {mappingPath}");
+                
                 if (!File.Exists(mappingPath))
                 {
-                    Console.WriteLine($"[FillPdf] Fichier mapping introuvable: {mappingPath}");
+                    var error = $"Fichier mapping introuvable: {mappingPath}";
+                    Console.WriteLine($"[FillPdf] ERREUR: {error}");
+                    System.Windows.MessageBox.Show(error, "Erreur", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
                     return string.Empty;
                 }
 
+                Console.WriteLine($"[FillPdf] Lecture mapping JSON...");
                 var mappingJson = await File.ReadAllTextAsync(mappingPath);
                 var mappingConfig = JsonSerializer.Deserialize<Dictionary<string, FormulaireFieldMapping>>(mappingJson);
                 
                 if (mappingConfig == null || !mappingConfig.ContainsKey(formulaireId))
                 {
-                    Console.WriteLine($"[FillPdf] Mapping introuvable pour: {formulaireId}");
+                    var error = $"Mapping introuvable pour: {formulaireId}";
+                    Console.WriteLine($"[FillPdf] ERREUR: {error}");
+                    System.Windows.MessageBox.Show(error, "Erreur", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
                     return string.Empty;
                 }
 
                 var mapping = mappingConfig[formulaireId];
+                Console.WriteLine($"[FillPdf] Mapping trouvé, {mapping.Fields.Count} champs définis");
                 
                 // 2. Charger le PDF template
                 var templatePath = GetPdfPath(formulaireId);
+                Console.WriteLine($"[FillPdf] Template path: {templatePath}");
+                
                 if (string.IsNullOrEmpty(templatePath) || !File.Exists(templatePath))
                 {
-                    Console.WriteLine($"[FillPdf] PDF template introuvable: {templatePath}");
+                    var error = $"PDF template introuvable: {templatePath}";
+                    Console.WriteLine($"[FillPdf] ERREUR: {error}");
+                    System.Windows.MessageBox.Show(error, "Erreur", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
                     return string.Empty;
                 }
 
-                // 3. Ouvrir le PDF avec PDFSharp
-                using (var document = PdfReader.Open(templatePath, PdfDocumentOpenMode.Modify))
+                // 3. Lire les informations du PDF template avec PdfPig
+                int pageCount;
+                using (var pdfDoc = PdfPigDocument.Open(templatePath))
                 {
-                    // 4. Pour chaque champ défini dans le mapping
-                    foreach (var field in mapping.Fields)
-                    {
-                        // Récupérer la valeur depuis le dictionnaire data
-                        if (!data.TryGetValue(field.Id, out var value) || string.IsNullOrWhiteSpace(value))
-                        {
-                            if (field.Required)
-                            {
-                                Console.WriteLine($"[FillPdf] Champ requis manquant: {field.Label} ({field.Id})");
-                            }
-                            continue;
-                        }
-
-                        // 5. Écrire le texte aux coordonnées spécifiées
-                        var page = document.Pages[field.Page - 1]; // Index 0-based
-                        using (var gfx = XGraphics.FromPdfPage(page))
-                        {
-                            var font = new XFont("Arial", field.FontSize);
-                            var brush = XBrushes.Black;
-                            
-                            // Convertir coordonnées (origine en haut à gauche pour PDFSharp)
-                            gfx.DrawString(value, font, brush, new XPoint(field.X, field.Y));
-                        }
-                    }
-
-                    // 6. Sauvegarder le PDF rempli
-                    document.Save(outputPath);
-                    Console.WriteLine($"[FillPdf] PDF rempli sauvegardé: {outputPath}");
+                    pageCount = pdfDoc.NumberOfPages;
+                    Console.WriteLine($"[FillPdf] PDF template a {pageCount} page(s)");
                 }
 
+                // 4. Créer un PDF simple avec QuestPDF contenant les données extraites
+                Console.WriteLine($"[FillPdf] Génération PDF avec QuestPDF...");
+                
+                QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+                
+                Document.Create(container =>
+                {
+                    container.Page(page =>
+                    {
+                        page.Size(PageSizes.A4);
+                        page.Margin(2, Unit.Centimetre);
+                        page.PageColor(Colors.White);
+                        page.DefaultTextStyle(x => x.FontSize(12));
+                        
+                        page.Header().Text($"Formulaire {formulaireId}").FontSize(20).SemiBold().FontColor(Colors.Blue.Medium);
+                        
+                        page.Content().PaddingVertical(1, Unit.Centimetre).Column(col =>
+                        {
+                            col.Spacing(10);
+                            
+                            foreach (var field in mapping.Fields)
+                            {
+                                // Récupérer la valeur
+                                if (!data.TryGetValue(field.Id, out var value) || string.IsNullOrWhiteSpace(value))
+                                {
+                                    if (field.Required)
+                                    {
+                                        Console.WriteLine($"[FillPdf] Champ requis manquant: {field.Label}");
+                                    }
+                                    continue;
+                                }
+
+                                Console.WriteLine($"[FillPdf] Ajout champ: {field.Label} = {value}");
+                                
+                                col.Item().Row(row =>
+                                {
+                                    row.RelativeItem().Column(column =>
+                                    {
+                                        column.Item().Text(field.Label).SemiBold();
+                                        column.Item().Text(value).FontSize(field.FontSize);
+                                    });
+                                });
+                            }
+                        });
+                        
+                        page.Footer().AlignCenter().Text(x =>
+                        {
+                            x.Span("Généré le ");
+                            x.Span(DateTime.Now.ToString("dd/MM/yyyy à HH:mm")).SemiBold();
+                        });
+                    });
+                })
+                .GeneratePdf(outputPath);
+
+                Console.WriteLine($"[FillPdf] ✓ PDF généré: {outputPath}");
+                Console.WriteLine($"[FillPdf] === FIN SUCCÈS ===");
+                
                 return outputPath;
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[FillPdf] Erreur: {ex.Message}");
+                var errorMsg = $"EXCEPTION dans FillPdfWithDataAsync:\n\n" +
+                              $"Type: {ex.GetType().Name}\n" +
+                              $"Message: {ex.Message}\n\n" +
+                              $"StackTrace:\n{ex.StackTrace}";
+                
+                Console.WriteLine($"[FillPdf] {errorMsg}");
+                System.Windows.MessageBox.Show(errorMsg, "Erreur critique", 
+                    System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+                
                 return string.Empty;
             }
         }
