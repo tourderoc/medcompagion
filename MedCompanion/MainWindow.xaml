@@ -238,54 +238,17 @@
         
         <!-- Main Content: Colonne patients fixe + 3 colonnes -->
         <Grid Grid.Row="2" Margin="20">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="PatientsPanelColumn" Width="0" MinWidth="0" MaxWidth="300"/>
-                <ColumnDefinition Width="10"/>
-                <ColumnDefinition Width="250" MinWidth="200"/>
-                <ColumnDefinition Width="10"/>
-                <ColumnDefinition Width="2*" MinWidth="400"/>
-                <ColumnDefinition Width="10"/>
-                <ColumnDefinition Width="3*" MinWidth="600"/>
-            </Grid.ColumnDefinitions>
-            
-            <!-- Bouton Toggle Liste Patients (toujours visible) -->
-            <Button x:Name="TogglePatientsBtn"
-                    Grid.Column="0"
-                    Content="▶"
-                    Width="25"
-                    Height="60"
-                    FontSize="16"
-                    FontWeight="Bold"
-                    Background="#34495E"
-                    Foreground="White"
-                    BorderThickness="0"
-                    Cursor="Hand"
-                    HorizontalAlignment="Left"
-                    VerticalAlignment="Top"
-                    Margin="0,20,0,0"
-                    Click="TogglePatientsBtn_Click"
-                    Panel.ZIndex="1000">
-                <Button.Style>
-                    <Style TargetType="Button">
-                        <Setter Property="Template">
-                            <Setter.Value>
-                                <ControlTemplate TargetType="Button">
-                                    <Border Background="{TemplateBinding Background}" 
-                                            CornerRadius="0,8,8,0"
-                                            Padding="{TemplateBinding Padding}">
-                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Border>
-                                </ControlTemplate>
-                            </Setter.Value>
-                        </Setter>
-                        <Style.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Background" Value="#2C3E50"/>
-                            </Trigger>
-                        </Style.Triggers>
-                    </Style>
-                </Button.Style>
-            </Button>
+            <!-- Grid principal avec colonnes -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="PatientsPanelColumn" Width="0" MinWidth="0" MaxWidth="300"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="250" MinWidth="200"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="2*" MinWidth="400"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="3*" MinWidth="600"/>
+                </Grid.ColumnDefinitions>
             
             <!-- Colonne Liste Patients (masquée par défaut) -->
             <Border x:Name="PatientsPanel" 
@@ -2324,6 +2287,45 @@
                     </TabControl>
                 </Grid>
             </Border>
+            </Grid>
+            
+            <!-- Bouton Toggle Liste Patients (en overlay, toujours visible) -->
+            <Button x:Name="TogglePatientsBtn"
+                    Content="▶"
+                    Width="25"
+                    Height="60"
+                    FontSize="16"
+                    FontWeight="Bold"
+                    Background="#34495E"
+                    Foreground="White"
+                    BorderThickness="0"
+                    Cursor="Hand"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Top"
+                    Margin="0,20,0,0"
+                    Click="TogglePatientsBtn_Click"
+                    Panel.ZIndex="1000">
+                <Button.Style>
+                    <Style TargetType="Button">
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Button">
+                                    <Border Background="{TemplateBinding Background}" 
+                                            CornerRadius="0,8,8,0"
+                                            Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="#2C3E50"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
         </Grid>
         
         <!-- Status Bar -->
