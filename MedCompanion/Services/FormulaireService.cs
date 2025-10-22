@@ -369,10 +369,10 @@ namespace MedCompanion.Services
                     patientId
                 );
 
-                var metadataPath = Path.Combine(patientPath, "metadata.json");
+                var metadataPath = Path.Combine(patientPath, "patient.json");
                 if (!File.Exists(metadataPath))
                 {
-                    Console.WriteLine($"[ExtractData] Metadata introuvable pour patient: {patientId}");
+                    Console.WriteLine($"[ExtractData] patient.json introuvable pour patient: {patientId}");
                     return data;
                 }
 
