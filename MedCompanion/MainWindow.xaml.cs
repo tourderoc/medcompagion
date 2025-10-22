@@ -4464,89 +4464,55 @@ patient: {_selectedPatient.NomComplet}
         
         try
         {
-            StatusTextBlock.Text = "⏳ Extraction des données patient...";
+            StatusTextBlock.Text = "⏳ Copie du formulaire...";
             StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
             
             PreremplirFormulaireButton.IsEnabled = false;
             
-            // ÉTAPE 1 : Extraire les données du patient
-            var extractedData = await _formulaireService.ExtractPatientDataAsync(
-                _selectedPatient.Id,
-                formulaireId
-            );
+            // ÉTAPE 1 : Récupérer le PDF template
+            var templatePath = _formulaireService.GetPdfPath(formulaireId);
             
-            if (extractedData.Count == 0)
+            if (string.IsNullOrEmpty(templatePath) || !File.Exists(templatePath))
             {
-                MessageBox.Show(
-                    "⚠️ Aucune donnée disponible pour ce patient.\n\n" +
-                    "Vérifiez que le patient a des métadonnées enregistrées.",
-                    "Information",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Warning
-                );
-                StatusTextBlock.Text = "⚠️ Aucune donnée disponible";
-                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+                MessageBox.Show("❌ PDF template introuvable.", "Erreur",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+                StatusTextBlock.Text = "❌ Template introuvable";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
                 return;
             }
             
-            // ÉTAPE 2 : Remplir le PDF avec les données extraites
-            StatusTextBlock.Text = $"⏳ Remplissage du PDF ({extractedData.Count} champs)...";
-            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
-            
-            // Créer le chemin de sortie
+            // ÉTAPE 2 : Copier dans le dossier formulaires du patient
             var outputFolder = _formulaireService.GetOrCreatePatientFormulairesFolder(_selectedPatient.Id);
             var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
             var outputFileName = $"{formulaireId}_{timestamp}.pdf";
             var outputPath = Path.Combine(outputFolder, outputFileName);
             
-            // Remplir le PDF
-            var filledPdfPath = await _formulaireService.FillPdfWithDataAsync(
-                formulaireId,
-                extractedData,
-                outputPath
-            );
+            File.Copy(templatePath, outputPath, overwrite: true);
             
-            if (string.IsNullOrEmpty(filledPdfPath))
-            {
-                MessageBox.Show(
-                    "❌ Erreur lors du remplissage du PDF.\n\n" +
-                    "Vérifiez que le fichier PDF template existe et que les coordonnées sont correctement définies.",
-                    "Erreur",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error
-                );
-                StatusTextBlock.Text = "❌ Erreur remplissage PDF";
-                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
-                return;
-            }
-            
-            // ÉTAPE 3 : Succès ! Proposer d'ouvrir le PDF
-            var result = MessageBox.Show(
-                $"✅ Formulaire pré-rempli avec succès !\n\n" +
-                $"📄 Fichier : {outputFileName}\n" +
-                $"📁 Emplacement : patients/{_selectedPatient.Id}/formulaires/\n\n" +
-                $"📊 {extractedData.Count} champ(s) rempli(s)\n\n" +
-                $"💡 Voulez-vous ouvrir le PDF ?",
-                "Succès",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Information
-            );
-            
-            if (result == MessageBoxResult.Yes)
-            {
-                // Ouvrir le PDF avec le lecteur par défaut
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = filledPdfPath,
-                    UseShellExecute = true
-                });
-            }
-            
-            StatusTextBlock.Text = $"✅ Formulaire sauvegardé : {outputFileName}";
+            StatusTextBlock.Text = $"✅ Formulaire copié : {outputFileName}";
             StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+            
+            // ÉTAPE 3 : Ouvrir le PDF avec le lecteur par défaut
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = outputPath,
+                UseShellExecute = true
+            });
             
             // Incrémenter le compteur d'utilisation
             await _formulaireService.IncrementUsageAsync(formulaireId);
+            
+            // Afficher info à l'utilisateur
+            MessageBox.Show(
+                $"✅ Formulaire ouvert !\n\n" +
+                $"📄 Le PDF vierge a été copié dans :\n" +
+                $"patients/{_selectedPatient.Id}/formulaires/{outputFileName}\n\n" +
+                $"💡 Remplissez-le manuellement, puis sauvegardez (Ctrl+S).\n" +
+                $"Le PDF restera dans le dossier patient.",
+                "Formulaire ouvert",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information
+            );
         }
         catch (Exception ex)
         {
