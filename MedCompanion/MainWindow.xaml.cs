@@ -155,6 +155,9 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         _attestationService = new AttestationService(_storageService, _letterService, _openAIService);
         _formulaireService = new FormulaireService();
         
+        // Charger les templates de formulaires en arrière-plan
+        Task.Run(async () => await _formulaireService.LoadTemplatesAsync());
+        
         // Vérifier la clé API
         if (!_openAIService.IsApiKeyConfigured())
         {
