@@ -7,6 +7,9 @@ using System.Threading.Tasks;
 using MedCompanion.Models;
 using PdfPigDocument = UglyToad.PdfPig.PdfDocument;
 using UglyToad.PdfPig.AcroForms;
+using PdfSharp.Pdf;
+using PdfSharp.Pdf.IO;
+using PdfSharp.Drawing;
 
 namespace MedCompanion.Services
 {
@@ -409,7 +412,150 @@ namespace MedCompanion.Services
             }
         }
 
-        // TODO: Implémenter nouvelle méthode avec QuestPDF overlay
+        /// <summary>
+        /// Écrit du texte par-dessus un PDF existant (overlay) aux coordonnées spécifiées
+        /// NOUVELLE MÉTHODE - Contourne le problème des formulaires XFA en écrivant directement par-dessus
+        /// </summary>
+        /// <param name="templatePdfPath">Chemin vers le PDF template (CERAF, etc.)</param>
+        /// <param name="formulaireId">ID du formulaire (CERFA_15695, etc.)</param>
+        /// <param name="data">Dictionnaire des données à écrire (nom, prenom, etc.)</param>
+        /// <param name="outputPath">Chemin du PDF de sortie</param>
+        /// <returns>Chemin du PDF rempli ou string.Empty en cas d'erreur</returns>
+        public async Task<string> OverlayTextOnPdfAsync(
+            string templatePdfPath,
+            string formulaireId,
+            Dictionary<string, string> data,
+            string outputPath)
+        {
+            try
+            {
+                Console.WriteLine($"[OverlayPdf] === DÉBUT ===");
+                Console.WriteLine($"[OverlayPdf] Template: {templatePdfPath}");
+                Console.WriteLine($"[OverlayPdf] FormulaireId: {formulaireId}");
+                Console.WriteLine($"[OverlayPdf] Output: {outputPath}");
+
+                // 1. Charger le mapping des coordonnées
+                var mappingPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "cerfa-coordinates-mapping.json");
+                
+                if (!File.Exists(mappingPath))
+                {
+                    var error = $"Fichier mapping coordonnées introuvable: {mappingPath}";
+                    Console.WriteLine($"[OverlayPdf] ERREUR: {error}");
+                    return string.Empty;
+                }
+
+                var mappingJson = await File.ReadAllTextAsync(mappingPath);
+                var mappingRoot = JsonSerializer.Deserialize<Dictionary<string, CerfaCoordinatesMapping>>(mappingJson);
+
+                if (mappingRoot == null || !mappingRoot.ContainsKey(formulaireId))
+                {
+                    var error = $"Mapping introuvable pour formulaire: {formulaireId}";
+                    Console.WriteLine($"[OverlayPdf] ERREUR: {error}");
+                    return string.Empty;
+                }
+
+                var mapping = mappingRoot[formulaireId];
+                Console.WriteLine($"[OverlayPdf] Mapping chargé: {mapping.Fields.Count} champs définis");
+
+                // 2. Ouvrir le PDF template
+                if (!File.Exists(templatePdfPath))
+                {
+                    var error = $"PDF template introuvable: {templatePdfPath}";
+                    Console.WriteLine($"[OverlayPdf] ERREUR: {error}");
+                    return string.Empty;
+                }
+
+                // 3. Copier le PDF template vers la destination
+                File.Copy(templatePdfPath, outputPath, overwrite: true);
+                Console.WriteLine($"[OverlayPdf] PDF copié vers: {outputPath}");
+
+                // 4. Ouvrir le PDF copié et écrire le texte par-dessus
+                using (var document = PdfReader.Open(outputPath, PdfDocumentOpenMode.Modify))
+                {
+                    Console.WriteLine($"[OverlayPdf] PDF ouvert, {document.PageCount} page(s)");
+
+                    // 5. Pour chaque champ dans le mapping
+                    foreach (var field in mapping.Fields)
+                    {
+                        Console.WriteLine($"[OverlayPdf] Traitement: {field.Label} ({field.Id})");
+
+                        // Récupérer la valeur depuis le dictionnaire data
+                        if (!data.TryGetValue(field.Id, out var value) || string.IsNullOrWhiteSpace(value))
+                        {
+                            Console.WriteLine($"[OverlayPdf] Valeur manquante pour: {field.Id}");
+                            continue;
+                        }
+
+                        // Tronquer si nécessaire
+                        if (value.Length > field.MaxLength)
+                        {
+                            value = value.Substring(0, field.MaxLength);
+                            Console.WriteLine($"[OverlayPdf] Valeur tronquée à {field.MaxLength} caractères");
+                        }
+
+                        Console.WriteLine($"[OverlayPdf] Écriture: '{value}' à ({field.X}, {field.Y})");
+
+                        // 6. Écrire le texte aux coordonnées spécifiées
+                        var page = document.Pages[field.Page - 1]; // Index 0-based
+                        using (var gfx = XGraphics.FromPdfPage(page))
+                        {
+                            // Utiliser Courier avec WinAnsi (police simple et toujours disponible)
+                            var font = new XFont("Courier", field.FontSize, XFontStyleEx.Regular,
+                                new XPdfFontOptions(PdfFontEncoding.WinAnsi));
+                            var brush = XBrushes.Black;
+
+                            // Écrire le texte
+                            gfx.DrawString(value, font, brush, new XPoint(field.X, field.Y));
+                            Console.WriteLine($"[OverlayPdf] ✓ Texte écrit sur page {field.Page}");
+                        }
+                    }
+
+                    // 7. Sauvegarder le PDF modifié
+                    Console.WriteLine($"[OverlayPdf] Sauvegarde du PDF...");
+                    document.Save(outputPath);
+                    Console.WriteLine($"[OverlayPdf] ✓ PDF rempli sauvegardé: {outputPath}");
+                }
+
+                Console.WriteLine($"[OverlayPdf] === FIN SUCCÈS ===");
+                return outputPath;
+            }
+            catch (Exception ex)
+            {
+                var errorMsg = $"EXCEPTION dans OverlayTextOnPdfAsync:\n\n" +
+                              $"Type: {ex.GetType().Name}\n" +
+                              $"Message: {ex.Message}\n\n" +
+                              $"StackTrace:\n{ex.StackTrace}";
+
+                Console.WriteLine($"[OverlayPdf] {errorMsg}");
+                System.Windows.MessageBox.Show(errorMsg, "Erreur critique",
+                    System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+
+                return string.Empty;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Modèle pour le mapping des coordonnées CERAF
+    /// </summary>
+    public class CerfaCoordinatesMapping
+    {
+        public string Description { get; set; } = string.Empty;
+        public List<CerfaField> Fields { get; set; } = new();
+    }
+
+    /// <summary>
+    /// Champ CERAF avec coordonnées
+    /// </summary>
+    public class CerfaField
+    {
+        public string Id { get; set; } = string.Empty;
+        public string Label { get; set; } = string.Empty;
+        public int X { get; set; }
+        public int Y { get; set; }
+        public int Page { get; set; }
+        public int FontSize { get; set; }
+        public int MaxLength { get; set; }
     }
 
     /// <summary>
