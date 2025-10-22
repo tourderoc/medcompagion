@@ -7,10 +7,6 @@ using System.Threading.Tasks;
 using MedCompanion.Models;
 using PdfPigDocument = UglyToad.PdfPig.PdfDocument;
 using UglyToad.PdfPig.AcroForms;
-using PdfSharp.Pdf;
-using PdfSharp.Pdf.IO;
-using PdfSharp.Drawing;
-using PdfSharp.Fonts;
 
 namespace MedCompanion.Services
 {
@@ -413,120 +409,7 @@ namespace MedCompanion.Services
             }
         }
 
-        /// <summary>
-        /// Remplit un PDF avec les données fournies selon le mapping défini (utilise PdfSharp avec FontResolver)
-        /// </summary>
-        /// <param name="formulaireId">ID du formulaire (MDPH, PAI, etc.)</param>
-        /// <param name="data">Dictionnaire des données à insérer</param>
-        /// <param name="outputPath">Chemin du PDF de sortie</param>
-        /// <returns>Chemin du PDF rempli ou string.Empty en cas d'erreur</returns>
-        public async Task<string> FillPdfWithDataAsync(string formulaireId, Dictionary<string, string> data, string outputPath)
-        {
-            try
-            {
-                Console.WriteLine($"[FillPdf] === DÉBUT (PdfSharp sans FontResolver) ===");
-                Console.WriteLine($"[FillPdf] FormID: {formulaireId}, Output: {outputPath}");
-                
-                // 1. Charger le mapping des champs
-                var mappingPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "formulaires-fields-mapping.json");
-                Console.WriteLine($"[FillPdf] Mapping path: {mappingPath}");
-                
-                if (!File.Exists(mappingPath))
-                {
-                    var error = $"Fichier mapping introuvable: {mappingPath}";
-                    Console.WriteLine($"[FillPdf] ERREUR: {error}");
-                    System.Windows.MessageBox.Show(error, "Erreur", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
-                    return string.Empty;
-                }
-
-                Console.WriteLine($"[FillPdf] Lecture mapping JSON...");
-                var mappingJson = await File.ReadAllTextAsync(mappingPath);
-                var mappingConfig = JsonSerializer.Deserialize<Dictionary<string, FormulaireFieldMapping>>(mappingJson);
-                
-                if (mappingConfig == null || !mappingConfig.ContainsKey(formulaireId))
-                {
-                    var error = $"Mapping introuvable pour: {formulaireId}";
-                    Console.WriteLine($"[FillPdf] ERREUR: {error}");
-                    System.Windows.MessageBox.Show(error, "Erreur", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
-                    return string.Empty;
-                }
-
-                var mapping = mappingConfig[formulaireId];
-                Console.WriteLine($"[FillPdf] Mapping trouvé, {mapping.Fields.Count} champs définis");
-                
-                // 2. Charger le PDF template
-                var templatePath = GetPdfPath(formulaireId);
-                Console.WriteLine($"[FillPdf] Template path: {templatePath}");
-                
-                if (string.IsNullOrEmpty(templatePath) || !File.Exists(templatePath))
-                {
-                    var error = $"PDF template introuvable: {templatePath}";
-                    Console.WriteLine($"[FillPdf] ERREUR: {error}");
-                    System.Windows.MessageBox.Show(error, "Erreur", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
-                    return string.Empty;
-                }
-
-                Console.WriteLine($"[FillPdf] Ouverture du PDF avec PdfSharp...");
-                
-                // 3. Ouvrir le PDF et écrire les données aux coordonnées spécifiées
-                using (var document = PdfReader.Open(templatePath, PdfDocumentOpenMode.Modify))
-                {
-                    Console.WriteLine($"[FillPdf] PDF ouvert, {document.PageCount} page(s)");
-                    
-                    // 4. Pour chaque champ défini dans le mapping
-                    foreach (var field in mapping.Fields)
-                    {
-                        Console.WriteLine($"[FillPdf] Traitement champ: {field.Id} ({field.Label})");
-                        
-                        // Récupérer la valeur depuis le dictionnaire data
-                        if (!data.TryGetValue(field.Id, out var value) || string.IsNullOrWhiteSpace(value))
-                        {
-                            if (field.Required)
-                            {
-                                Console.WriteLine($"[FillPdf] Champ requis manquant: {field.Label} ({field.Id})");
-                            }
-                            continue;
-                        }
-
-                        Console.WriteLine($"[FillPdf] Valeur trouvée: '{value}' à écrire à ({field.X}, {field.Y})");
-                        
-                        // 5. Écrire le texte aux coordonnées spécifiées
-                        var page = document.Pages[field.Page - 1]; // Index 0-based
-                        using (var gfx = XGraphics.FromPdfPage(page))
-                        {
-                            // Utiliser une police PDF de base avec encodage WinAnsi (simple et toujours disponible)
-                            var font = new XFont("Courier", field.FontSize, XFontStyleEx.Regular, new XPdfFontOptions(PdfFontEncoding.WinAnsi));
-                            var brush = XBrushes.Black;
-                            
-                            // Écrire le texte aux coordonnées
-                            gfx.DrawString(value, font, brush, new XPoint(field.X, field.Y));
-                            Console.WriteLine($"[FillPdf] ✓ Texte écrit sur page {field.Page}");
-                        }
-                    }
-
-                    // 6. Sauvegarder le PDF rempli
-                    Console.WriteLine($"[FillPdf] Sauvegarde du PDF...");
-                    document.Save(outputPath);
-                    Console.WriteLine($"[FillPdf] ✓ PDF rempli sauvegardé: {outputPath}");
-                }
-
-                Console.WriteLine($"[FillPdf] === FIN SUCCÈS ===");
-                return outputPath;
-            }
-            catch (Exception ex)
-            {
-                var errorMsg = $"EXCEPTION dans FillPdfWithDataAsync:\n\n" +
-                              $"Type: {ex.GetType().Name}\n" +
-                              $"Message: {ex.Message}\n\n" +
-                              $"StackTrace:\n{ex.StackTrace}";
-                
-                Console.WriteLine($"[FillPdf] {errorMsg}");
-                System.Windows.MessageBox.Show(errorMsg, "Erreur critique", 
-                    System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
-                
-                return string.Empty;
-            }
-        }
+        // TODO: Implémenter nouvelle méthode avec QuestPDF overlay
     }
 
     /// <summary>
