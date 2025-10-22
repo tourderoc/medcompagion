@@ -1,133 +1,83 @@
 {
   "MDPH": {
-    "name": "Certificat médical MDPH",
-    "pdfTemplate": "Assets/Formulaires/Dossier MDPH.pdf",
-    "fields": [
+    "Name": "Certificat médical MDPH",
+    "PdfTemplate": "Assets/Formulaires/Dossier MDPH.pdf",
+    "Fields": [
       {
-        "id": "medecin_nom",
-        "label": "Nom du médecin (Je soussigne Docteur)",
-        "x": 180,
-        "y": 583,
-        "page": 1,
-        "fontSize": 10,
-        "dataPath": "medecin.nom",
-        "required": true
+        "Id": "patient_nom_naissance",
+        "Label": "Nom de naissance du patient",
+        "X": 180,
+        "Y": 715,
+        "Page": 1,
+        "FontSize": 10,
+        "DataPath": "patient.nomNaissance",
+        "Required": true
       },
       {
-        "id": "patient_nom_naissance",
-        "label": "Nom de naissance du patient",
-        "x": 180,
-        "y": 715,
-        "page": 1,
-        "fontSize": 10,
-        "dataPath": "patient.nomNaissance",
-        "required": true
+        "Id": "patient_prenom",
+        "Label": "Prénom du patient",
+        "X": 180,
+        "Y": 738,
+        "Page": 1,
+        "FontSize": 10,
+        "DataPath": "patient.prenom",
+        "Required": true
       },
       {
-        "id": "patient_nom_usage",
-        "label": "Nom d'usage du patient",
-        "x": 920,
-        "y": 715,
-        "page": 1,
-        "fontSize": 10,
-        "dataPath": "patient.nomUsage",
-        "required": false
+        "Id": "patient_date_naissance",
+        "Label": "Date de naissance du patient",
+        "X": 920,
+        "Y": 738,
+        "Page": 1,
+        "FontSize": 10,
+        "DataPath": "patient.dateNaissance",
+        "Required": true
       },
       {
-        "id": "patient_prenom",
-        "label": "Prénom du patient",
-        "x": 180,
-        "y": 738,
-        "page": 1,
-        "fontSize": 10,
-        "dataPath": "patient.prenom",
-        "required": true
-      },
-      {
-        "id": "patient_date_naissance",
-        "label": "Date de naissance du patient",
-        "x": 920,
-        "y": 738,
-        "page": 1,
-        "fontSize": 10,
-        "dataPath": "patient.dateNaissance",
-        "required": true
-      },
-      {
-        "id": "patient_adresse",
-        "label": "Adresse du patient",
-        "x": 180,
-        "y": 761,
-        "page": 1,
-        "fontSize": 10,
-        "dataPath": "patient.adresse",
-        "required": true
-      },
-      {
-        "id": "patient_numero_secu",
-        "label": "N° immatriculation sécurité sociale",
-        "x": 180,
-        "y": 792,
-        "page": 1,
-        "fontSize": 10,
-        "dataPath": "patient.numeroSecu",
-        "required": false
-      },
-      {
-        "id": "patient_numero_mdph",
-        "label": "N° de dossier auprès de la MDPH",
-        "x": 920,
-        "y": 792,
-        "page": 1,
-        "fontSize": 10,
-        "dataPath": "patient.numeroMDPH",
-        "required": false
-      },
-      {
-        "id": "date_signature",
-        "label": "Date de signature",
-        "x": 920,
-        "y": 573,
-        "page": 1,
-        "fontSize": 10,
-        "dataPath": "document.dateSignature",
-        "required": true
+        "Id": "date_signature",
+        "Label": "Date de signature",
+        "X": 920,
+        "Y": 573,
+        "Page": 1,
+        "FontSize": 10,
+        "DataPath": "document.dateSignature",
+        "Required": true
       }
     ]
   },
   "PAI": {
-    "name": "Projet d'Accueil Individualisé",
-    "pdfTemplate": "Assets/Formulaires/Dossier PAI.pdf",
-    "fields": [
+    "Name": "Projet d'Accueil Individualisé",
+    "PdfTemplate": "Assets/Formulaires/Dossier PAI.pdf",
+    "Fields": [
       {
-        "id": "patient_nom",
-        "label": "Nom de l'élève",
-        "x": 200,
-        "y": 700,
-        "page": 1,
-        "fontSize": 10,
-        "dataPath": "patient.nom",
-        "required": true
+        "Id": "patient_nom",
+        "Label": "Nom de l'élève",
+        "X": 200,
+        "Y": 700,
+        "Page": 1,
+        "FontSize": 10,
+        "DataPath": "patient.nom",
+        "Required": true
       },
       {
-        "id": "patient_prenom",
-        "label": "Prénom de l'élève",
-        "x": 200,
-        "y": 680,
-        "page": 1,
-        "fontSize": 10,
-        "dataPath": "patient.prenom",
-        "required": true
+        "Id": "patient_prenom",
+        "Label": "Prénom de l'élève",
+        "X": 200,
+        "Y": 680,
+        "Page": 1,
+        "FontSize": 10,
+        "DataPath": "patient.prenom",
+        "Required": true
       },
       {
-        "id": "patient_date_naissance",
-        "label": "Date de naissance",
-        "x": 200,
-        "y": 660,
-        "page": 1,
-        "fontSize": 10,
-        "dataPath": "patient.dateNaissance",
-        "required": true
+        "Id": "patient_date_naissance",
+        "Label": "Date de naissance",
+        "X": 200,
+        "Y": 660,
+        "Page": 1,
+        "FontSize": 10,
+        "DataPath": "patient.dateNaissance",
+        "Required": true
       }
     ]
   }
