@@ -2119,8 +2119,7 @@
                                             Foreground="White"
                                             BorderThickness="0"
                                             Cursor="Hand"
-                                            IsEnabled="False"
-                                            Click="PreremplirFormulaireButton_Click">
+                                            IsEnabled="False">
                                         <Button.Style>
                                             <Style TargetType="Button">
                                                 <Setter Property="Template">

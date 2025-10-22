@@ -29,7 +29,6 @@ public partial class MainWindow : Window
     private readonly TemplateExtractorService _templateExtractor;
     private readonly TemplateManagerService _templateManager;
     private readonly AttestationService _attestationService;
-    private readonly FormulaireService _formulaireService;
     private readonly AppSettings _settings;
     
     private PatientIndexEntry? _selectedPatient;
@@ -153,10 +152,6 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         _templateExtractor = new TemplateExtractorService(_openAIService);
         _templateManager = new TemplateManagerService();
         _attestationService = new AttestationService(_storageService, _letterService, _openAIService);
-        _formulaireService = new FormulaireService();
-        
-        // Charger les templates de formulaires en arrière-plan
-        Task.Run(async () => await _formulaireService.LoadTemplatesAsync());
         
         // Vérifier la clé API
         if (!_openAIService.IsApiKeyConfigured())
@@ -248,9 +243,6 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         AttestationTypeCombo.SelectionChanged += AttestationTypeCombo_SelectionChanged;
         GenererAttestationButton.Click += GenererAttestationButton_Click;
         
-        // Formulaires
-        FormulaireTypeCombo.SelectionChanged += FormulaireTypeCombo_SelectionChanged;
-        PreremplirFormulaireButton.Click += PreremplirFormulaireButton_Click;
         AttestationsList.SelectionChanged += AttestationsList_SelectionChanged;
         AttestationsList.MouseDoubleClick += AttestationsList_MouseDoubleClick;
         ModifierAttestationButton.Click += ModifierAttestationButton_Click;
@@ -4382,199 +4374,6 @@ patient: {_selectedPatient.NomComplet}
     
     #endregion
     
-    // ===== FORMULAIRES =====
-    
-    private void FormulaireTypeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (FormulaireTypeCombo.SelectedIndex <= 0)
-        {
-            // "-- Sélectionner un formulaire --" sélectionné
-            PreremplirFormulaireButton.IsEnabled = false;
-            return;
-        }
-        
-        var selectedItem = FormulaireTypeCombo.SelectedItem as ComboBoxItem;
-        if (selectedItem?.Tag is not string formulaireId)
-            return;
-        
-        try
-        {
-            // Les templates sont déjà chargés en arrière-plan au démarrage
-            // Récupérer les infos du PDF
-            var (pageCount, fieldCount, fieldNames, hasForm) = _formulaireService.GetPdfInfo(formulaireId);
-            
-            // Activer le bouton si : patient sélectionné ET PDF existe
-            // (On n'a plus besoin de champs AcroForm grâce au mapping manuel)
-            var pdfExists = _formulaireService.PdfExists(formulaireId);
-            PreremplirFormulaireButton.IsEnabled = pdfExists && _selectedPatient != null;
-            
-            // Afficher les infos dans la zone de preview
-            var infoText = $"📄 Formulaire : {selectedItem.Content}\n\n";
-            infoText += $"📊 Pages : {pageCount}\n";
-            infoText += $"📝 Champs détectés : {fieldCount}\n\n";
-            
-            if (hasForm && fieldNames.Count > 0)
-            {
-                infoText += "Champs disponibles :\n";
-                foreach (var field in fieldNames.Take(10))
-                {
-                    infoText += $"• {field}\n";
-                }
-                if (fieldNames.Count > 10)
-                {
-                    infoText += $"... et {fieldNames.Count - 10} autre(s)\n";
-                }
-            }
-            else
-            {
-                infoText += "⚠️ Aucun champ de formulaire détecté dans ce PDF.\n";
-                infoText += "Le PDF n'est peut-être pas un formulaire interactif.";
-            }
-            
-            StatusTextBlock.Text = $"✓ Formulaire {formulaireId} chargé : {fieldCount} champs";
-            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
-        }
-        catch (Exception ex)
-        {
-            PreremplirFormulaireButton.IsEnabled = false;
-            StatusTextBlock.Text = $"❌ Erreur: {ex.Message}";
-            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
-        }
-    }
-    
-    private async void PreremplirFormulaireButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_selectedPatient == null)
-        {
-            MessageBox.Show("Veuillez d'abord sélectionner un patient.", "Information",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-        
-        if (FormulaireTypeCombo.SelectedIndex <= 0)
-        {
-            MessageBox.Show("Veuillez sélectionner un formulaire.", "Information",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-        
-        var selectedItem = FormulaireTypeCombo.SelectedItem as ComboBoxItem;
-        if (selectedItem?.Tag is not string formulaireId)
-            return;
-        
-        try
-        {
-            StatusTextBlock.Text = "⏳ Pré-remplissage automatique...";
-            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
-            
-            PreremplirFormulaireButton.IsEnabled = false;
-            
-            // ÉTAPE 1 : Récupérer le PDF template
-            var templatePath = _formulaireService.GetPdfPath(formulaireId);
-            
-            if (string.IsNullOrEmpty(templatePath) || !File.Exists(templatePath))
-            {
-                MessageBox.Show("❌ PDF template introuvable.", "Erreur",
-                    MessageBoxButton.OK, MessageBoxImage.Error);
-                StatusTextBlock.Text = "❌ Template introuvable";
-                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
-                return;
-            }
-            
-            // ÉTAPE 2 : Préparer les données du patient
-            var metadata = _patientIndex.GetMetadata(_selectedPatient.Id);
-            
-            var data = new Dictionary<string, string>();
-            
-            // Données de base
-            if (metadata != null)
-            {
-                if (!string.IsNullOrEmpty(metadata.Nom))
-                    data["nom"] = metadata.Nom.ToUpper();
-                
-                if (!string.IsNullOrEmpty(metadata.Prenom))
-                    data["prenom"] = metadata.Prenom;
-                
-                if (!string.IsNullOrEmpty(metadata.DobFormatted))
-                    data["date_naissance"] = metadata.DobFormatted;
-            }
-            
-            // Médecin
-            data["medecin_nom"] = _settings.Medecin;
-            
-            // Date du jour
-            data["date_certificat"] = DateTime.Now.ToString("dd/MM/yyyy");
-            
-            // Pathologie et diagnostic (TODO: extraire depuis notes)
-            data["pathologie"] = "À compléter";
-            data["diagnostic"] = "À compléter";
-            
-            // ÉTAPE 3 : Créer le PDF rempli
-            var outputFolder = _formulaireService.GetOrCreatePatientFormulairesFolder(_selectedPatient.Id);
-            var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
-            var outputFileName = $"CERFA_15695_{_selectedPatient.Nom}_{timestamp}.pdf";
-            var outputPath = Path.Combine(outputFolder, outputFileName);
-            
-            // Mapper l'ID formulaire pour le CERFA
-            var cerfaId = "CERFA_15695"; // Pour l'instant hardcodé, à adapter selon le formulaire
-            
-            // ÉTAPE 4 : Appeler la nouvelle méthode overlay
-            var filledPdf = await _formulaireService.OverlayTextOnPdfAsync(
-                templatePath,
-                cerfaId,
-                data,
-                outputPath
-            );
-            
-            if (string.IsNullOrEmpty(filledPdf))
-            {
-                StatusTextBlock.Text = "❌ Erreur lors du remplissage";
-                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
-                return;
-            }
-            
-            StatusTextBlock.Text = $"✅ Formulaire rempli : {outputFileName}";
-            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
-            
-            // ÉTAPE 5 : Ouvrir le PDF rempli
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-            {
-                FileName = filledPdf,
-                UseShellExecute = true
-            });
-            
-            // Incrémenter le compteur d'utilisation
-            await _formulaireService.IncrementUsageAsync(formulaireId);
-            
-            // Afficher info à l'utilisateur
-            MessageBox.Show(
-                $"✅ CERFA pré-rempli automatiquement !\n\n" +
-                $"📄 Fichier : {outputFileName}\n" +
-                $"📁 Emplacement : patients/{_selectedPatient.Id}/formulaires/\n\n" +
-                $"✏️ Données remplies :\n" +
-                $"• Nom : {data.GetValueOrDefault("nom", "N/A")}\n" +
-                $"• Prénom : {data.GetValueOrDefault("prenom", "N/A")}\n" +
-                $"• Date naissance : {data.GetValueOrDefault("date_naissance", "N/A")}\n" +
-                $"• Médecin : {data.GetValueOrDefault("medecin_nom", "N/A")}\n" +
-                $"• Date : {data.GetValueOrDefault("date_certificat", "N/A")}\n\n" +
-                $"⚠️ Complétez manuellement : Pathologie, Diagnostic, Adresse",
-                "Formulaire pré-rempli",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information
-            );
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show($"Erreur : {ex.Message}\n\n{ex.StackTrace}", "Erreur",
-                MessageBoxButton.OK, MessageBoxImage.Error);
-            StatusTextBlock.Text = $"❌ {ex.Message}";
-            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
-        }
-        finally
-        {
-            PreremplirFormulaireButton.IsEnabled = true;
-        }
-    }
 }
 
 /// <summary>
