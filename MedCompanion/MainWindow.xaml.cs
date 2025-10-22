@@ -244,6 +244,10 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         // Attestations
         AttestationTypeCombo.SelectionChanged += AttestationTypeCombo_SelectionChanged;
         GenererAttestationButton.Click += GenererAttestationButton_Click;
+        
+        // Formulaires
+        FormulaireTypeCombo.SelectionChanged += FormulaireTypeCombo_SelectionChanged;
+        PreremplirFormulaireButton.Click += PreremplirFormulaireButton_Click;
         AttestationsList.SelectionChanged += AttestationsList_SelectionChanged;
         AttestationsList.MouseDoubleClick += AttestationsList_MouseDoubleClick;
         ModifierAttestationButton.Click += ModifierAttestationButton_Click;
@@ -4374,6 +4378,127 @@ patient: {_selectedPatient.NomComplet}
     }
     
     #endregion
+    
+    // ===== FORMULAIRES =====
+    
+    private void FormulaireTypeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (FormulaireTypeCombo.SelectedIndex <= 0)
+        {
+            // "-- Sélectionner un formulaire --" sélectionné
+            PreremplirFormulaireButton.IsEnabled = false;
+            return;
+        }
+        
+        var selectedItem = FormulaireTypeCombo.SelectedItem as ComboBoxItem;
+        if (selectedItem?.Tag is not string formulaireId)
+            return;
+        
+        try
+        {
+            // Charger les templates si pas encore fait
+            if (_formulaireService.GetAllTemplates().Count == 0)
+            {
+                _formulaireService.LoadTemplatesAsync().Wait();
+            }
+            
+            // Récupérer les infos du PDF
+            var (pageCount, fieldCount, fieldNames, hasForm) = _formulaireService.GetPdfInfo(formulaireId);
+            
+            // Activer le bouton seulement si le PDF existe et a des champs
+            PreremplirFormulaireButton.IsEnabled = hasForm && _selectedPatient != null;
+            
+            // Afficher les infos dans la zone de preview
+            var infoText = $"📄 Formulaire : {selectedItem.Content}\n\n";
+            infoText += $"📊 Pages : {pageCount}\n";
+            infoText += $"📝 Champs détectés : {fieldCount}\n\n";
+            
+            if (hasForm && fieldNames.Count > 0)
+            {
+                infoText += "Champs disponibles :\n";
+                foreach (var field in fieldNames.Take(10))
+                {
+                    infoText += $"• {field}\n";
+                }
+                if (fieldNames.Count > 10)
+                {
+                    infoText += $"... et {fieldNames.Count - 10} autre(s)\n";
+                }
+            }
+            else
+            {
+                infoText += "⚠️ Aucun champ de formulaire détecté dans ce PDF.\n";
+                infoText += "Le PDF n'est peut-être pas un formulaire interactif.";
+            }
+            
+            StatusTextBlock.Text = $"✓ Formulaire {formulaireId} chargé : {fieldCount} champs";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
+        }
+        catch (Exception ex)
+        {
+            PreremplirFormulaireButton.IsEnabled = false;
+            StatusTextBlock.Text = $"❌ Erreur: {ex.Message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+        }
+    }
+    
+    private async void PreremplirFormulaireButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedPatient == null)
+        {
+            MessageBox.Show("Veuillez d'abord sélectionner un patient.", "Information",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        
+        if (FormulaireTypeCombo.SelectedIndex <= 0)
+        {
+            MessageBox.Show("Veuillez sélectionner un formulaire.", "Information",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        
+        var selectedItem = FormulaireTypeCombo.SelectedItem as ComboBoxItem;
+        if (selectedItem?.Tag is not string formulaireId)
+            return;
+        
+        try
+        {
+            StatusTextBlock.Text = "⏳ Pré-remplissage avec IA en cours...";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+            
+            PreremplirFormulaireButton.IsEnabled = false;
+            
+            // TODO ÉTAPE 5 : Implémenter le remplissage IA
+            await Task.Delay(500); // Simulation
+            
+            MessageBox.Show(
+                "🚧 Fonctionnalité en cours de développement\n\n" +
+                "ÉTAPE 5 à implémenter :\n" +
+                "1. Extraction IA des infos patient\n" +
+                "2. Mapping des champs PDF\n" +
+                "3. Dialogue pour infos manquantes\n" +
+                "4. Remplissage du PDF",
+                "Information",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information
+            );
+            
+            StatusTextBlock.Text = "⚠️ Fonctionnalité en développement";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Erreur : {ex.Message}", "Erreur",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            StatusTextBlock.Text = $"❌ {ex.Message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+        }
+        finally
+        {
+            PreremplirFormulaireButton.IsEnabled = true;
+        }
+    }
 }
 
 /// <summary>

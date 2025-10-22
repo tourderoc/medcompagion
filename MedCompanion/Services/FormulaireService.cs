@@ -5,6 +5,8 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using MedCompanion.Models;
+using UglyToad.PdfPig;
+using UglyToad.PdfPig.AcroForms;
 
 namespace MedCompanion.Services
 {
@@ -224,6 +226,86 @@ namespace MedCompanion.Services
             return formulaires.OrderByDescending(f => f.DateCreation).ToList();
         }
 
+        /// <summary>
+        /// Extrait les champs d'un formulaire PDF
+        /// </summary>
+        public List<string> ExtractPdfFields(string pdfPath)
+        {
+            var fields = new List<string>();
+            
+            try
+            {
+                if (!File.Exists(pdfPath))
+                {
+                    Console.WriteLine($"PDF introuvable: {pdfPath}");
+                    return fields;
+                }
+                
+                using (var document = PdfDocument.Open(pdfPath))
+                {
+                    if (document.TryGetForm(out var form))
+                    {
+                        // Pour l'instant, on retourne juste un compteur
+                        // L'API de PdfPig ne rend pas facilement accessible les noms de champs
+                        for (int i = 0; i < form.Fields.Count; i++)
+                        {
+                            fields.Add($"Champ_{i + 1}");
+                        }
+                    }
+                    else
+                    {
+                        Console.WriteLine("Aucun formulaire AcroForm détecté dans le PDF");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Erreur extraction champs PDF: {ex.Message}");
+            }
+            
+            return fields;
+        }
+        
+        /// <summary>
+        /// Récupère les informations d'un formulaire PDF (nombre de pages, champs, etc.)
+        /// </summary>
+        public (int pageCount, int fieldCount, List<string> fieldNames, bool hasForm) GetPdfInfo(string formulaireId)
+        {
+            var pdfPath = GetPdfPath(formulaireId);
+            
+            if (string.IsNullOrEmpty(pdfPath) || !File.Exists(pdfPath))
+            {
+                return (0, 0, new List<string>(), false);
+            }
+            
+            try
+            {
+                using (var document = PdfDocument.Open(pdfPath))
+                {
+                    var pageCount = document.NumberOfPages;
+                    var hasForm = document.TryGetForm(out var form);
+                    var fieldNames = new List<string>();
+                    var fieldCount = 0;
+                    
+                    if (hasForm && form != null)
+                    {
+                        fieldCount = form.Fields.Count;
+                        // Générer des noms génériques pour l'affichage
+                        fieldNames = Enumerable.Range(1, fieldCount)
+                            .Select(i => $"Champ_{i}")
+                            .ToList();
+                    }
+                    
+                    return (pageCount, fieldCount, fieldNames, hasForm);
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Erreur lecture PDF info: {ex.Message}");
+                return (0, 0, new List<string>(), false);
+            }
+        }
+        
         /// <summary>
         /// Sauvegarde un formulaire rempli
         /// </summary>
