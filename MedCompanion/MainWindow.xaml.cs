@@ -4459,28 +4459,91 @@ patient: {_selectedPatient.NomComplet}
         
         try
         {
-            StatusTextBlock.Text = "⏳ Pré-remplissage avec IA en cours...";
-            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+            StatusTextBlock.Text = "⏳ Extraction des données patient...";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
             
             PreremplirFormulaireButton.IsEnabled = false;
             
-            // TODO ÉTAPE 5 : Implémenter le remplissage IA
-            await Task.Delay(500); // Simulation
+            // ÉTAPE 1 : Extraire les données du patient
+            var extractedData = await _formulaireService.ExtractPatientDataAsync(
+                _selectedPatient.Id,
+                formulaireId
+            );
             
-            MessageBox.Show(
-                "🚧 Fonctionnalité en cours de développement\n\n" +
-                "ÉTAPE 5 à implémenter :\n" +
-                "1. Extraction IA des infos patient\n" +
-                "2. Mapping des champs PDF\n" +
-                "3. Dialogue pour infos manquantes\n" +
-                "4. Remplissage du PDF",
-                "Information",
-                MessageBoxButton.OK,
+            if (extractedData.Count == 0)
+            {
+                MessageBox.Show(
+                    "⚠️ Aucune donnée extraite.\n\n" +
+                    "Vérifiez que le patient a des métadonnées enregistrées.",
+                    "Information",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning
+                );
+                StatusTextBlock.Text = "⚠️ Aucune donnée disponible";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+                return;
+            }
+            
+            // ÉTAPE 2 : Remplir le PDF avec les données extraites
+            StatusTextBlock.Text = $"⏳ Remplissage du formulaire ({extractedData.Count} champs)...";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
+            
+            // Créer le chemin de sortie
+            var outputFolder = _formulaireService.GetOrCreatePatientFormulairesFolder(_selectedPatient.Id);
+            var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+            var outputFileName = $"{formulaireId}_{timestamp}.pdf";
+            var outputPath = Path.Combine(outputFolder, outputFileName);
+            
+            // Remplir le PDF
+            var filledPdfPath = await _formulaireService.FillPdfWithDataAsync(
+                formulaireId,
+                extractedData,
+                outputPath
+            );
+            
+            if (string.IsNullOrEmpty(filledPdfPath))
+            {
+                MessageBox.Show(
+                    "❌ Erreur lors du remplissage du PDF.\n\n" +
+                    "Vérifiez les logs pour plus de détails.",
+                    "Erreur",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+                StatusTextBlock.Text = "❌ Erreur remplissage PDF";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+                return;
+            }
+            
+            // ÉTAPE 3 : Succès ! Proposer d'ouvrir le PDF
+            var result = MessageBox.Show(
+                $"✅ Formulaire pré-rempli avec succès !\n\n" +
+                $"📄 Fichier : {outputFileName}\n" +
+                $"📁 Emplacement : patients/{_selectedPatient.Id}/formulaires/\n\n" +
+                $"📊 {extractedData.Count} champ(s) rempli(s) :\n" +
+                string.Join("\n", extractedData.Keys.Take(5).Select(k => $"• {k}")) +
+                (extractedData.Count > 5 ? $"\n... et {extractedData.Count - 5} autre(s)" : "") +
+                "\n\n💡 Voulez-vous ouvrir le PDF ?",
+                "Succès",
+                MessageBoxButton.YesNo,
                 MessageBoxImage.Information
             );
             
-            StatusTextBlock.Text = "⚠️ Fonctionnalité en développement";
-            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+            if (result == MessageBoxResult.Yes)
+            {
+                // Ouvrir le PDF avec le lecteur par défaut
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = filledPdfPath,
+                    UseShellExecute = true
+                });
+            }
+            
+            StatusTextBlock.Text = $"✅ Formulaire sauvegardé : {outputFileName}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+            
+            // Incrémenter le compteur d'utilisation
+            await _formulaireService.IncrementUsageAsync(formulaireId);
         }
         catch (Exception ex)
         {

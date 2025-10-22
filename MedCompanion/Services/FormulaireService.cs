@@ -350,6 +350,69 @@ namespace MedCompanion.Services
         }
 
         /// <summary>
+        /// Extrait automatiquement les données d'un patient pour remplir un formulaire
+        /// </summary>
+        /// <param name="patientId">ID du patient</param>
+        /// <param name="formulaireId">ID du formulaire (MDPH, PAI, etc.)</param>
+        /// <returns>Dictionnaire des données extraites</returns>
+        public async Task<Dictionary<string, string>> ExtractPatientDataAsync(string patientId, string formulaireId)
+        {
+            var data = new Dictionary<string, string>();
+
+            try
+            {
+                // 1. Charger les métadonnées du patient
+                var patientPath = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                    "MedCompanion",
+                    "patients",
+                    patientId
+                );
+
+                var metadataPath = Path.Combine(patientPath, "metadata.json");
+                if (!File.Exists(metadataPath))
+                {
+                    Console.WriteLine($"[ExtractData] Metadata introuvable pour patient: {patientId}");
+                    return data;
+                }
+
+                var metadataJson = await File.ReadAllTextAsync(metadataPath);
+                var metadata = JsonSerializer.Deserialize<PatientMetadata>(metadataJson);
+
+                if (metadata == null)
+                {
+                    Console.WriteLine($"[ExtractData] Impossible de parser metadata pour: {patientId}");
+                    return data;
+                }
+
+                // 2. Extraire les données de base depuis les métadonnées
+                if (!string.IsNullOrEmpty(metadata.Nom))
+                    data["patient_nom_naissance"] = metadata.Nom;
+
+                if (!string.IsNullOrEmpty(metadata.Prenom))
+                    data["patient_prenom"] = metadata.Prenom;
+
+                if (!string.IsNullOrEmpty(metadata.DobFormatted))
+                    data["patient_date_naissance"] = metadata.DobFormatted;
+
+                // 3. Ajouter date de signature (aujourd'hui)
+                data["date_signature"] = DateTime.Now.ToString("dd/MM/yyyy");
+
+                // 4. TODO: Utiliser OpenAI pour extraire plus d'infos depuis les documents
+                // (adresse, numéro sécu, etc.) si disponibles dans les notes/documents
+
+                Console.WriteLine($"[ExtractData] {data.Count} champs extraits pour {patientId}");
+
+                return data;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[ExtractData] Erreur: {ex.Message}");
+                return data;
+            }
+        }
+
+        /// <summary>
         /// Remplit un PDF avec les données fournies selon le mapping défini
         /// </summary>
         /// <param name="formulaireId">ID du formulaire (MDPH, PAI, etc.)</param>
