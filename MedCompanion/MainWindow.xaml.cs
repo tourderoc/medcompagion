@@ -29,6 +29,7 @@ public partial class MainWindow : Window
     private readonly TemplateExtractorService _templateExtractor;
     private readonly TemplateManagerService _templateManager;
     private readonly AttestationService _attestationService;
+    private readonly FormulaireService _formulaireService;
     private readonly AppSettings _settings;
     
     private PatientIndexEntry? _selectedPatient;
@@ -152,6 +153,7 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         _templateExtractor = new TemplateExtractorService(_openAIService);
         _templateManager = new TemplateManagerService();
         _attestationService = new AttestationService(_storageService, _letterService, _openAIService);
+        _formulaireService = new FormulaireService();
         
         // Vérifier la clé API
         if (!_openAIService.IsApiKeyConfigured())
