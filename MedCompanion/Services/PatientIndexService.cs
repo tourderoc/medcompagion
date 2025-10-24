@@ -120,11 +120,13 @@ namespace MedCompanion.Services
                 {
                     var normalizedNom = Normalize(p.Nom);
                     var normalizedPrenom = Normalize(p.Prenom);
-                    var normalizedComplet = Normalize(p.NomComplet);
+                    var normalizedComplet = Normalize(p.NomComplet); // Format: "NOM Prenom"
+                    var normalizedInverse = Normalize($"{p.Prenom} {p.Nom}"); // Format: "Prenom NOM" (Doctolib)
                     
                     return normalizedNom.Contains(normalizedQuery) ||
                            normalizedPrenom.Contains(normalizedQuery) ||
-                           normalizedComplet.Contains(normalizedQuery);
+                           normalizedComplet.Contains(normalizedQuery) ||
+                           normalizedInverse.Contains(normalizedQuery); // Supporter les deux ordres !
                 })
                 .OrderBy(p =>
                 {

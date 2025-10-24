@@ -91,7 +91,14 @@ public class PatientSearchViewModel : ViewModelBase
     public bool ShowCreateOption
     {
         get => _showCreateOption;
-        set => SetProperty(ref _showCreateOption, value);
+        set
+        {
+            if (SetProperty(ref _showCreateOption, value))
+            {
+                // Notifier ValidateCommand de réévaluer CanExecute
+                (ValidateCommand as RelayCommand)?.RaiseCanExecuteChanged();
+            }
+        }
     }
 
     /// <summary>
@@ -198,6 +205,9 @@ public class PatientSearchViewModel : ViewModelBase
         }
 
         SelectedSuggestionIndex = -1;
+        
+        // IMPORTANT : Notifier ValidateCommand que Suggestions a changé
+        (ValidateCommand as RelayCommand)?.RaiseCanExecuteChanged();
     }
 
     /// <summary>
