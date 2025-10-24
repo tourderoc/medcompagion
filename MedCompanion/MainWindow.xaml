@@ -80,7 +80,14 @@
                                      FontSize="15"
                                      Padding="45,0,15,0"
                                      BorderThickness="0"
-                                     VerticalContentAlignment="Center"/>
+                                     VerticalContentAlignment="Center">
+                                <TextBox.InputBindings>
+                                    <KeyBinding Key="Down" Command="{Binding NavigateDownCommand}" />
+                                    <KeyBinding Key="Up" Command="{Binding NavigateUpCommand}" />
+                                    <KeyBinding Key="Enter" Command="{Binding ValidateCommand}" />
+                                    <KeyBinding Key="Escape" Command="{Binding ClosePopupCommand}" />
+                                </TextBox.InputBindings>
+                            </TextBox>
                             <TextBlock Text="🔍" 
                                        FontSize="20" 
                                        Foreground="#95A5A6"
