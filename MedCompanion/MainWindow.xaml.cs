@@ -5011,38 +5011,6 @@ patient: {_selectedPatient.NomComplet}
     // ===== ORDONNANCES IDE =====
     
     /// <summary>
-    /// Charge la liste des ordonnances du patient
-    /// </summary>
-    private void LoadPatientOrdonnances()
-    {
-        if (_selectedPatient == null)
-        {
-            OrdonnancesList.ItemsSource = null;
-            OrdonnancesCountLabel.Text = "0 ordonnances";
-            return;
-        }
-        
-        try
-        {
-            var ordonnances = _ordonnanceService.GetOrdonnances(_selectedPatient.NomComplet);
-            
-            OrdonnancesList.ItemsSource = ordonnances;
-            
-            var count = ordonnances.Count;
-            OrdonnancesCountLabel.Text = count == 0 ? "0 ordonnances" :
-                                        count == 1 ? "1 ordonnance" :
-                                        $"{count} ordonnances";
-        }
-        catch (Exception ex)
-        {
-            StatusTextBlock.Text = $"❌ Erreur chargement ordonnances: {ex.Message}";
-            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
-            OrdonnancesList.ItemsSource = null;
-            OrdonnancesCountLabel.Text = "0 ordonnances";
-        }
-    }
-    
-    /// <summary>
     /// Ouvre le dialogue pour créer une ordonnance IDE
     /// </summary>
     private void IDEOrdonnanceButton_Click(object sender, RoutedEventArgs e)
