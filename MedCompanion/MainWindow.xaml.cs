@@ -5276,21 +5276,17 @@ patient: {_selectedPatient.NomComplet}
             return;
         }
 
-        // Le tuple est : (DateTime date, string type, string preview, string mdPath, string? docxPath)
-        // Utiliser un cast dynamique pour accéder aux éléments du tuple
-        string mdPath;
-        try
+        // Utiliser un cast vers OrdonnanceItem pour accéder aux propriétés
+        var ordonnanceItem = OrdonnancesList.SelectedItem as ViewModels.OrdonnanceItem;
+        if (ordonnanceItem == null)
         {
-            dynamic itemDynamic = OrdonnancesList.SelectedItem;
-            mdPath = (string)itemDynamic.Item4;  // mdPath
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show($"Erreur : impossible de récupérer le chemin du fichier.\n\n{ex.Message}", "Erreur",
+            MessageBox.Show("Erreur : impossible de récupérer les informations de l'ordonnance.", "Erreur",
                 MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
 
+        var mdPath = ordonnanceItem.MdPath;
+        
         if (string.IsNullOrEmpty(mdPath))
         {
             MessageBox.Show("Erreur : chemin de fichier invalide.", "Erreur",
