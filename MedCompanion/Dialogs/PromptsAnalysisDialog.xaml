@@ -33,7 +33,9 @@
         <!-- Sélecteur de module -->
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,15">
             <TextBlock Text="Module :" VerticalAlignment="Center" Margin="0,0,10,0" FontWeight="Bold"/>
-            <ComboBox x:Name="ModuleFilterCombo" Width="200" SelectionChanged="ModuleFilterCombo_SelectionChanged">
+            <ComboBox x:Name="ModuleFilterCombo" Width="200" 
+                      SelectedValue="{Binding SelectedModuleFilter}"
+                      SelectedValuePath="Content">
                 <ComboBoxItem Content="Tous les modules" IsSelected="True"/>
                 <ComboBoxItem Content="OpenAI"/>
                 <ComboBoxItem Content="Letter"/>
@@ -50,7 +52,9 @@
             
             <!-- Liste des prompts -->
             <Border Grid.Column="0" Background="White" CornerRadius="5" Padding="0">
-                <ListBox x:Name="PromptsListBox" SelectionChanged="PromptsListBox_SelectionChanged">
+                <ListBox x:Name="PromptsListBox" 
+                         ItemsSource="{Binding FilteredPrompts}"
+                         SelectedItem="{Binding SelectedPrompt}">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Margin="5">
@@ -82,8 +86,8 @@
                     
                     <!-- Info prompt -->
                     <StackPanel Grid.Row="0" Margin="0,0,0,15">
-                        <TextBlock x:Name="PromptNameLabel" FontSize="16" FontWeight="Bold" Margin="0,0,0,5"/>
-                        <TextBlock x:Name="PromptDescriptionLabel" TextWrapping="Wrap" Foreground="Gray" FontSize="12"/>
+                        <TextBlock Text="{Binding PromptName}" FontSize="16" FontWeight="Bold" Margin="0,0,0,5"/>
+                        <TextBlock Text="{Binding PromptDescription}" TextWrapping="Wrap" Foreground="Gray" FontSize="12"/>
                     </StackPanel>
                     
                     <!-- Onglets -->
@@ -91,7 +95,7 @@
                         <!-- Onglet Version par défaut -->
                         <TabItem Header="📄 Version par défaut">
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                <TextBox x:Name="DefaultPromptTextBox" 
+                                <TextBox Text="{Binding DefaultPromptText, Mode=OneWay}"
                                         TextWrapping="Wrap" 
                                         IsReadOnly="True" 
                                         Background="#F9F9F9" 
@@ -112,18 +116,18 @@
                                 
                                 <!-- Info si pas de version custom -->
                                 <Border Grid.Row="0" 
-                                       x:Name="NoCustomPromptInfo"
                                        Background="#E7F3FF" 
                                        Padding="10" 
                                        Margin="0,0,0,10"
-                                       CornerRadius="3">
+                                       CornerRadius="3"
+                                       Visibility="{Binding NoCustomPromptInfoVisible, Converter={StaticResource BoolToVisibilityConverter}}">
                                     <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="#0066CC">
                                         ℹ️ Aucune version personnalisée. Modifiez le texte ci-dessous puis cliquez sur "Sauvegarder personnalisation".
                                     </TextBlock>
                                 </Border>
                                 
                                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                                    <TextBox x:Name="CustomPromptTextBox" 
+                                    <TextBox Text="{Binding CustomPromptText, UpdateSourceTrigger=PropertyChanged}"
                                             TextWrapping="Wrap" 
                                             FontFamily="Consolas" 
                                             FontSize="11"
@@ -137,9 +141,8 @@
                     
                     <!-- Boutons d'action -->
                     <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button x:Name="SaveCustomButton" 
-                               Content="💾 Sauvegarder personnalisation" 
-                               Click="SaveCustomButton_Click"
+                        <Button Content="💾 Sauvegarder personnalisation" 
+                               Command="{Binding SaveCustomCommand}"
                                Padding="12,6"
                                Margin="0,0,10,0"
                                Background="#28A745"
@@ -147,9 +150,8 @@
                                BorderThickness="0"
                                Cursor="Hand"/>
                         
-                        <Button x:Name="ActivateButton" 
-                               Content="✓ Activer" 
-                               Click="ActivateButton_Click"
+                        <Button Content="{Binding ActivateButtonText}"
+                               Command="{Binding ActivateCommand}"
                                Padding="12,6"
                                Margin="0,0,10,0"
                                Background="#007BFF"
@@ -157,11 +159,20 @@
                                BorderThickness="0"
                                Cursor="Hand"/>
                         
-                        <Button x:Name="RestoreButton" 
-                               Content="↺ Restaurer défaut" 
-                               Click="RestoreButton_Click"
+                        <Button Content="↺ Restaurer défaut" 
+                               Command="{Binding RestoreCommand}"
                                Padding="12,6"
+                               Margin="0,0,10,0"
                                Background="#DC3545"
+                               Foreground="White"
+                               BorderThickness="0"
+                               Cursor="Hand"/>
+                        
+                        <Button Content="❌ Fermer" 
+                               Command="{Binding CloseCommand}"
+                               Padding="12,6"
+                               Margin="10,0,0,0"
+                               Background="#6C757D"
                                Foreground="White"
                                BorderThickness="0"
                                Cursor="Hand"/>
