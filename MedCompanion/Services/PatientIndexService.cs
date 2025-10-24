@@ -435,9 +435,31 @@ namespace MedCompanion.Services
                             
                             // Extraire la date depuis le nom du fichier (format: YYYY-MM-DD_HHmm_...)
                             var fileName = Path.GetFileNameWithoutExtension(mdFile);
-                            var datePart = fileName.Split('_')[0];
+                            var parts = fileName.Split('_');
                             
-                            if (DateTime.TryParse(datePart, out var fileDate))
+                            // Extraire date + heure (2 premières parties : "2025-10-24" + "1448")
+                            var datePart = parts.Length >= 2 
+                                ? $"{parts[0]}_{parts[1]}"  // "2025-10-24_1448"
+                                : parts[0];  // Fallback si format ancien
+                            
+                            // Parser avec format personnalisé pour supporter "yyyy-MM-dd_HHmm"
+                            DateTime fileDate;
+                            if (DateTime.TryParseExact(datePart, "yyyy-MM-dd_HHmm", 
+                                System.Globalization.CultureInfo.InvariantCulture, 
+                                System.Globalization.DateTimeStyles.None, out fileDate))
+                            {
+                                // Parsing réussi avec heure/minutes
+                            }
+                            else if (DateTime.TryParse(parts[0], out fileDate))
+                            {
+                                // Fallback : parsing simple de la date seule (ancien format)
+                            }
+                            else
+                            {
+                                continue; // Skip ce fichier si impossible à parser
+                            }
+                            
+                            // Extraction du preview (code existant)
                             {
                                 // Extraire un aperçu (première ligne non-YAML)
                                 var preview = "Note structurée";
