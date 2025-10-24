@@ -147,9 +147,6 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
     {
         InitializeComponent();
         
-        // IMPORTANT : Définir le DataContext IMMÉDIATEMENT pour les bindings XAML
-        this.DataContext = this;
-        
         _settings = new AppSettings();
         _openAIService = new OpenAIService();
         _storageService = new StorageService();
@@ -167,6 +164,9 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         
         // Initialiser le ViewModel de recherche patient
         PatientSearchViewModel = new ViewModels.PatientSearchViewModel(_patientIndex);
+        
+        // IMPORTANT : Définir le DataContext APRÈS avoir créé tous les ViewModels
+        this.DataContext = this;
         PatientSearchViewModel.PatientSelected += (s, patient) => {
             if (patient != null) LoadPatientAsync(patient);
         };
