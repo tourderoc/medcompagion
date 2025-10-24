@@ -34,6 +34,9 @@ public partial class MainWindow : Window
     private readonly SynthesisService _synthesisService;
     private readonly AppSettings _settings;
     
+    // ViewModels MVVM
+    private readonly ViewModels.PatientSearchViewModel _patientSearchViewModel;
+    
     private PatientIndexEntry? _selectedPatient;
     private IntentDetectionResult? _currentSuggestion;
     private List<PatientIndexEntry> _currentSuggestions = new();
@@ -158,6 +161,16 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         _formulaireService = new FormulaireAssistantService(_openAIService);
         _ordonnanceService = new OrdonnanceService(_letterService, _storageService);
         _synthesisService = new SynthesisService(_openAIService, _storageService, _contextLoader);
+        
+        // Initialiser le ViewModel de recherche patient
+        _patientSearchViewModel = new ViewModels.PatientSearchViewModel(_patientIndex);
+        _patientSearchViewModel.PatientSelected += (s, patient) => {
+            if (patient != null) LoadPatientAsync(patient);
+        };
+        _patientSearchViewModel.CreatePatientRequested += (s, query) => {
+            // TODO: Implémenter la création de patient via le ViewModel
+            // Pour l'instant, on garde la logique existante
+        };
         
         // Vérifier la clé API
         if (!_openAIService.IsApiKeyConfigured())
