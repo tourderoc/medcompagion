@@ -65,7 +65,7 @@
                 </Button>
                 
                 <!-- Search Bar -->
-                <Grid Grid.Column="4" VerticalAlignment="Center">
+                <Grid Grid.Column="4" VerticalAlignment="Center" DataContext="{Binding PatientSearchViewModel}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" MaxWidth="600"/>
                         <ColumnDefinition Width="10"/>

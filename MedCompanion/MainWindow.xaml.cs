@@ -34,8 +34,8 @@ public partial class MainWindow : Window
     private readonly SynthesisService _synthesisService;
     private readonly AppSettings _settings;
     
-    // ViewModels MVVM
-    private readonly ViewModels.PatientSearchViewModel _patientSearchViewModel;
+    // ViewModels MVVM (propriété publique pour binding XAML)
+    public ViewModels.PatientSearchViewModel PatientSearchViewModel { get; }
     
     private PatientIndexEntry? _selectedPatient;
     private IntentDetectionResult? _currentSuggestion;
@@ -163,17 +163,17 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         _synthesisService = new SynthesisService(_openAIService, _storageService, _contextLoader);
         
         // Initialiser le ViewModel de recherche patient
-        _patientSearchViewModel = new ViewModels.PatientSearchViewModel(_patientIndex);
-        _patientSearchViewModel.PatientSelected += (s, patient) => {
+        PatientSearchViewModel = new ViewModels.PatientSearchViewModel(_patientIndex);
+        PatientSearchViewModel.PatientSelected += (s, patient) => {
             if (patient != null) LoadPatientAsync(patient);
         };
-        _patientSearchViewModel.CreatePatientRequested += (s, query) => {
+        PatientSearchViewModel.CreatePatientRequested += (s, query) => {
             // TODO: Implémenter la création de patient via le ViewModel
             // Pour l'instant, on garde la logique existante
         };
         
-        // Configurer le DataContext du SearchBox pour le binding
-        SearchBox.DataContext = _patientSearchViewModel;
+        // Configurer le DataContext de la fenêtre pour le binding XAML
+        this.DataContext = this;
         
         // Vérifier la clé API
         if (!_openAIService.IsApiKeyConfigured())
