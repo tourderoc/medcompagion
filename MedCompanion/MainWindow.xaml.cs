@@ -39,8 +39,7 @@ public partial class MainWindow : Window
     
     private PatientIndexEntry? _selectedPatient;
     private IntentDetectionResult? _currentSuggestion;
-    private List<PatientIndexEntry> _currentSuggestions = new();
-    private int _selectedSuggestionIndex = -1;
+    
     private string? _currentEditingFilePath;
     private bool _isCurrentContentLetter = false;
     private bool _isConsultationMode = false;
@@ -642,105 +641,7 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
     
     // OBSOLETE: Remplacé par PatientSearchViewModel.OnSearchTextChanged via binding XAML
     // Cette méthode n'est plus appelée car SearchBox.Text est bindé au ViewModel
-    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        // Nettoyage agressif du texte : supprimer tous les caractères de contrôle,
-        // espaces insécables, zero-width spaces, et remplacer espaces multiples par un seul
-        var rawText = SearchBox.Text ?? "";
-        var query = System.Text.RegularExpressions.Regex.Replace(rawText, @"[\s\u00A0\u200B\u200C\u200D\uFEFF]+", " ").Trim();
-        
-        // Gérer placeholder
-        if (string.IsNullOrEmpty(query))
-        {
-            SearchPlaceholder.Visibility = Visibility.Visible;
-            SuggestPopup.IsOpen = false;
-            ValidateBtn.IsEnabled = false;
-            return;
-        }
-        
-        SearchPlaceholder.Visibility = Visibility.Collapsed;
-        
-        // Rechercher après 3 caractères
-        if (query.Length < 3)
-        {
-            SuggestPopup.IsOpen = false;
-            ValidateBtn.IsEnabled = false;
-            return;
-        }
-        
-        // Rechercher
-        _currentSuggestions = _patientIndex.Search(query, 10);
-        
-        // Préparer les items
-        var items = new List<object>();
-        
-        if (_currentSuggestions.Count == 0)
-        {
-            items.Add(new { 
-                IsCreateItem = true, 
-                DisplayText = $"➕ Créer \"{query}\"",
-                Query = query 
-            });
-        }
-        else
-        {
-            foreach (var patient in _currentSuggestions)
-            {
-                items.Add(new { 
-                    IsCreateItem = false, 
-                    DisplayText = patient.DisplayLabel,
-                    Patient = patient 
-                });
-            }
-        }
-        
-        SuggestList.ItemsSource = items;
-        SuggestList.DisplayMemberPath = "DisplayText";
-        SuggestPopup.IsOpen = true;
-        _selectedSuggestionIndex = -1;
-    }
 
-    private void SearchBox_KeyDown(object sender, KeyEventArgs e)
-    {
-        if (!SuggestPopup.IsOpen)
-            return;
-            
-        switch (e.Key)
-        {
-            case Key.Down:
-                if (_selectedSuggestionIndex < SuggestList.Items.Count - 1)
-                {
-                    _selectedSuggestionIndex++;
-                    SuggestList.SelectedIndex = _selectedSuggestionIndex;
-                    SuggestList.ScrollIntoView(SuggestList.SelectedItem);
-                }
-                e.Handled = true;
-                break;
-                
-            case Key.Up:
-                if (_selectedSuggestionIndex > 0)
-                {
-                    _selectedSuggestionIndex--;
-                    SuggestList.SelectedIndex = _selectedSuggestionIndex;
-                    SuggestList.ScrollIntoView(SuggestList.SelectedItem);
-                }
-                e.Handled = true;
-                break;
-                
-            case Key.Enter:
-                if (_selectedSuggestionIndex >= 0 && SuggestList.SelectedItem != null)
-                {
-                    HandleSuggestionSelection(SuggestList.SelectedItem);
-                }
-                e.Handled = true;
-                break;
-                
-            case Key.Escape:
-                SuggestPopup.IsOpen = false;
-                e.Handled = true;
-                break;
-        }
-    }
 
     private void SearchBox_GotFocus(object sender, RoutedEventArgs e)
     {
@@ -764,82 +665,7 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         PatientSearchViewModel?.CreatePatientCommand?.Execute(PatientSearchViewModel?.SearchText);
     }
 
-    private void HandleSuggestionSelection(object item)
-    {
-        var itemType = item.GetType();
-        var isCreateProp = itemType.GetProperty("IsCreateItem");
-        var isCreate = (bool)isCreateProp!.GetValue(item)!;
-        
-        if (isCreate)
-        {
-            // Ouvrir dialog de création
-            var queryProp = itemType.GetProperty("Query");
-            var query = (string)queryProp!.GetValue(item)!;
-            
-            // Essayer de parser avec Doctolib
-            var parseResult = _parsingService.ParseDoctolibBlock(query);
-            
-            CreatePatientDialog dialog;
-            if (parseResult.Success && !string.IsNullOrEmpty(parseResult.Prenom) && !string.IsNullOrEmpty(parseResult.Nom))
-            {
-                dialog = new CreatePatientDialog(
-                    parseResult.Prenom, 
-                    parseResult.Nom, 
-                    parseResult.Dob, 
-                    parseResult.Sex
-                );
-                
-                // Si texte restant, le mettre dans note brute
-                if (!string.IsNullOrEmpty(parseResult.RemainingText))
-                {
-                    RawNoteText.Text = parseResult.RemainingText;
-                }
-            }
-            else
-            {
-                // Parser simple "Prénom Nom"
-                var (prenom, nom) = _parsingService.ParseSimpleFormat(query);
-                dialog = new CreatePatientDialog();
-                if (prenom != null) dialog.PrenomTextBox.Text = prenom;
-                if (nom != null) dialog.NomTextBox.Text = nom;
-            }
-            
-            dialog.Owner = this;
-            if (dialog.ShowDialog() == true && dialog.Result != null)
-            {
-                var (success, message, id, path) = _patientIndex.Upsert(dialog.Result);
-                
-                if (success && id != null && path != null)
-                {
-                    // Créer PatientIndexEntry directement et charger immédiatement
-                    var newPatient = new PatientIndexEntry
-                    {
-                        Id = id,
-                        Prenom = dialog.Result.Prenom,
-                        Nom = dialog.Result.Nom,
-                        Dob = dialog.Result.Dob,
-                        Sexe = dialog.Result.Sexe,
-                        DirectoryPath = path
-                    };
-                    
-                    // Charger le dossier immédiatement
-                    LoadPatientAsync(newPatient);
-                }
-                else
-                {
-                    StatusTextBlock.Text = $"❌ {message}";
-                    StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
-                }
-            }
-        }
-        else
-        {
-            // Patient existant
-            var patientProp = itemType.GetProperty("Patient");
-            var patient = (PatientIndexEntry)patientProp!.GetValue(item)!;
-            LoadPatientAsync(patient);
-            }
-        }
+   
     
     // ===== DÉTECTION D'INTENTS INTELLIGENTE =====
     
@@ -2030,10 +1856,10 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
             
             var dialog = new PromptsAnalysisDialog();
             dialog.Owner = this;
-            dialog.ShowDialog();
+            dialog.Show();  // Non-modal: permet d'utiliser l'app principale en même temps
             
-            StatusTextBlock.Text = "✓ Analyse des prompts fermée";
-            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
+            StatusTextBlock.Text = "✓ Dialogue ouvert (non-modal)";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
         }
         catch (Exception ex)
         {
