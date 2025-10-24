@@ -64,10 +64,19 @@ public class RelayCommand : ICommand
     /// </summary>
     public void RaiseCanExecuteChanged()
     {
-        // Force la réévaluation sur le thread UI pour éviter les problèmes de synchronisation
-        Application.Current?.Dispatcher.InvokeAsync(() =>
+        // Force la réévaluation IMMÉDIATE sur le thread UI (synchrone)
+        if (Application.Current?.Dispatcher.CheckAccess() == true)
         {
+            // Déjà sur le thread UI → Appel direct
             CommandManager.InvalidateRequerySuggested();
-        });
+        }
+        else
+        {
+            // Pas sur le thread UI → Dispatch synchrone
+            Application.Current?.Dispatcher.Invoke(() =>
+            {
+                CommandManager.InvalidateRequerySuggested();
+            });
+        }
     }
 }
