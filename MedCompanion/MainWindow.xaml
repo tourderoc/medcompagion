@@ -6,6 +6,10 @@
         MinHeight="700" MinWidth="1200"
         Background="#F5F5F5">
     
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
+    </Window.Resources>
+    
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -467,6 +471,8 @@
                     
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled">
                         <ListBox x:Name="NotesList"
+                                     ItemsSource="{Binding NoteViewModel.Notes}"
+                                     SelectedItem="{Binding NoteViewModel.SelectedNote}"
                                      BorderThickness="0"
                                      Background="Transparent"
                                      ScrollViewer.VerticalScrollBarVisibility="Disabled"
@@ -673,6 +679,7 @@
                                 BorderThickness="0"
                                 Cursor="Hand"
                                 Margin="0,0,0,5"
+                                Command="{Binding NoteViewModel.StructurerCommand}"
                                 Click="StructurerButton_Click">
                             <Button.Style>
                                 <Style TargetType="Button">
@@ -714,7 +721,8 @@
                                     Foreground="White"
                                     BorderThickness="0"
                                     Cursor="Hand"
-                                    Visibility="Collapsed"
+                                    Visibility="{Binding NoteViewModel.IsModifierButtonVisible, Converter={StaticResource BoolToVisibilityConverter}}"
+                                    Command="{Binding NoteViewModel.EditCommand}"
                                     Click="ModifierNoteButton_Click">
                                 <Button.Style>
                                     <Style TargetType="Button">
@@ -746,7 +754,8 @@
                                     Foreground="White"
                                     BorderThickness="0"
                                     Cursor="Hand"
-                                    Visibility="Collapsed"
+                                    Visibility="{Binding NoteViewModel.IsSupprimerButtonVisible, Converter={StaticResource BoolToVisibilityConverter}}"
+                                    Command="{Binding NoteViewModel.DeleteCommand}"
                                     Click="SupprimerNoteButton_Click">
                                 <Button.Style>
                                     <Style TargetType="Button">
@@ -778,7 +787,7 @@
                                 Foreground="White"
                                 BorderThickness="0"
                                 Cursor="Hand"
-                                IsEnabled="False"
+                                Command="{Binding NoteViewModel.SaveCommand}"
                                 Click="ValiderSauvegarderButton_Click">
                             <Button.Style>
                                 <Style TargetType="Button">

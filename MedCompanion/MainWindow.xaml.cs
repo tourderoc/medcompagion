@@ -37,6 +37,7 @@ public partial class MainWindow : Window
     // ViewModels MVVM (propriété publique pour binding XAML)
     public ViewModels.PatientSearchViewModel PatientSearchViewModel { get; }
     public ViewModels.OrdonnanceViewModel OrdonnanceViewModel { get; }
+    public ViewModels.NoteViewModel NoteViewModel { get; }
 
     
     private PatientIndexEntry? _selectedPatient;
@@ -175,6 +176,16 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
         StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
 };
 
+        // Initialiser NoteViewModel
+        NoteViewModel = new ViewModels.NoteViewModel(_storageService, _openAIService);
+        
+        // Connecter les événements NoteViewModel
+        NoteViewModel.StatusMessageChanged += OnNoteStatusChanged;
+        NoteViewModel.NoteContentLoaded += OnNoteContentLoaded;
+        NoteViewModel.NoteStructured += OnNoteStructured;
+        NoteViewModel.NoteSaveRequested += OnNoteSaveRequested;
+        NoteViewModel.NoteDeleteRequested += OnNoteDeleteRequested;
+        NoteViewModel.NotesListRefreshRequested += OnNotesListRefreshRequested;
         
         // Initialiser le ViewModel de recherche patient
         PatientSearchViewModel = new ViewModels.PatientSearchViewModel(_patientIndex);
@@ -341,6 +352,117 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
         
         // Synthèse
         GenerateSynthesisButton.Click += GenerateSynthesisButton_Click;
+    }
+    
+    // ===== EVENT HANDLERS NOTEVIEWMODEL =====
+    
+    private void OnNoteStatusChanged(object sender, string message)
+    {
+        StatusTextBlock.Text = message;
+        
+        // Gérer les couleurs selon le préfixe du message
+        if (message.StartsWith("✅") || message.StartsWith("✓"))
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+        else if (message.StartsWith("❌"))
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+        else if (message.StartsWith("⏳"))
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
+        else if (message.StartsWith("⚠️") || message.StartsWith("❓"))
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+        else if (message.StartsWith("✏️"))
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+        else
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Gray);
+    }
+    
+    private void OnNoteContentLoaded(object sender, (string filePath, string content) data)
+    {
+        var (filePath, content) = data;
+        
+        try
+        {
+            // Convertir Markdown → FlowDocument
+            StructuredNoteText.Document = MarkdownFlowDocumentConverter.MarkdownToFlowDocument(content);
+            
+            // Mode lecture seule
+            StructuredNoteText.IsReadOnly = true;
+            StructuredNoteText.Background = new SolidColorBrush(Color.FromRgb(250, 250, 250));
+            
+            // Afficher boutons Modifier et Supprimer
+            ModifierNoteButton.Visibility = Visibility.Visible;
+            SupprimerNoteButton.Visibility = Visibility.Visible;
+            ValiderSauvegarderButton.IsEnabled = false;
+        }
+        catch (Exception ex)
+        {
+            // En cas d'erreur, afficher texte brut
+            var fallbackDoc = new FlowDocument();
+            fallbackDoc.Blocks.Add(new Paragraph(new Run(content)));
+            StructuredNoteText.Document = fallbackDoc;
+            
+            StatusTextBlock.Text = $"⚠️ Erreur formatage: {ex.Message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+        }
+    }
+    
+    private void OnNoteStructured(object sender, string markdown)
+    {
+        try
+        {
+            // Convertir Markdown → FlowDocument
+            StructuredNoteText.Document = MarkdownFlowDocumentConverter.MarkdownToFlowDocument(markdown);
+            
+            // Mode édition (nouvelle note)
+            StructuredNoteText.IsReadOnly = false;
+            StructuredNoteText.Background = new SolidColorBrush(Colors.White);
+            
+            // Masquer Modifier, activer Sauvegarder
+            ModifierNoteButton.Visibility = Visibility.Collapsed;
+            SupprimerNoteButton.Visibility = Visibility.Collapsed;
+            ValiderSauvegarderButton.IsEnabled = true;
+            ValiderSauvegarderButton.Background = new SolidColorBrush(Color.FromRgb(39, 174, 96)); // Vert
+        }
+        catch (Exception ex)
+        {
+            // Si erreur, utiliser texte brut
+            var doc = new FlowDocument();
+            doc.Blocks.Add(new Paragraph(new Run(markdown)));
+            StructuredNoteText.Document = doc;
+            
+            StatusTextBlock.Text = $"⚠️ Erreur formatage: {ex.Message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+        }
+    }
+    
+    private void OnNoteSaveRequested(object sender, string? filePath)
+    {
+        // Convertir FlowDocument → Markdown
+        var markdown = MarkdownFlowDocumentConverter.FlowDocumentToMarkdown(StructuredNoteText.Document);
+        
+        // Appeler CompleteSave du ViewModel
+        NoteViewModel.CompleteSave(markdown);
+    }
+    
+    private void OnNoteDeleteRequested(object sender, string filePath)
+    {
+        // Afficher dialogue de confirmation
+        var result = MessageBox.Show(
+            $"Êtes-vous sûr de vouloir supprimer cette note ?\n\n{Path.GetFileName(filePath)}",
+            "Confirmer la suppression",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning
+        );
+        
+        if (result == MessageBoxResult.Yes)
+        {
+            NoteViewModel.CompleteDelete();
+        }
+    }
+    
+    private void OnNotesListRefreshRequested(object sender, EventArgs e)
+    {
+        // Le binding ItemsSource sur NoteViewModel.Notes se met à jour automatiquement
+        // Pas besoin de rafraîchir manuellement
     }
     
     // ===== COURRIER TYPE =====
@@ -1085,8 +1207,8 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
                 PatientSexLabel.Text = patient.Sexe == "H" ? "Homme" : patient.Sexe == "F" ? "Femme" : "";
             }
             
-            // Charger notes, courriers, documents, formulaires, ordonnances, synthèse et échanges sauvegardés
-            RefreshNotesList();
+            // Charger notes via le ViewModel, courriers, documents, formulaires, ordonnances, synthèse et échanges sauvegardés
+            NoteViewModel.LoadNotes(patient.NomComplet, _patientIndex);
             RefreshLettersList();
             LoadSavedExchanges();
             RefreshAttestationsList();
@@ -1291,6 +1413,9 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
         _chatHistory.Clear();
         _savedChatExchanges.Clear();
         
+        // Reset le ViewModel de Note
+        NoteViewModel.Reset();
+        
         // Vider les champs de texte
         RawNoteText.Text = string.Empty;
         StructuredNoteText.Document = new FlowDocument();
@@ -1299,8 +1424,7 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
         // Vider le chat
         ChatList.Children.Clear();
         
-        // Vider la liste des notes
-        NotesList.ItemsSource = null;
+        // Note: NotesList.ItemsSource sera géré automatiquement par le binding sur NoteViewModel.Notes
         
         // Réinitialiser les boutons
         ModifierNoteButton.Visibility = Visibility.Collapsed;
