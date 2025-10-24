@@ -23,16 +23,9 @@ namespace MedCompanion.ViewModels
             _promptService = promptService;
             _allPrompts = _promptService.GetAllPrompts()?.Values?.ToList() ?? new List<PromptConfig>();
             
-            // Initialiser la liste filtrée
-            UpdateFilteredPrompts();
-            
-            // Sélectionner le premier prompt par défaut
-            if (FilteredPrompts.Count > 0)
-            {
-                SelectedPrompt = FilteredPrompts[0];
-            }
-            
-            // Initialiser les commandes
+            // IMPORTANT: Initialiser les commandes D'ABORD (avant de charger les prompts)
+            // Sinon, le setter de CustomPromptText va essayer d'appeler SaveCustomCommand.RaiseCanExecuteChanged()
+            // alors que SaveCustomCommand n'existe pas encore → NullReferenceException
             SaveCustomCommand = new RelayCommand(
                 _ => SaveCustomPrompt(),
                 _ => SelectedPrompt != null && !string.IsNullOrWhiteSpace(CustomPromptText)
@@ -49,6 +42,15 @@ namespace MedCompanion.ViewModels
             );
             
             CloseCommand = new RelayCommand(_ => RequestClose?.Invoke());
+            
+            // PUIS initialiser la liste filtrée et sélectionner le premier prompt
+            UpdateFilteredPrompts();
+            
+            // Sélectionner le premier prompt par défaut
+            if (FilteredPrompts.Count > 0)
+            {
+                SelectedPrompt = FilteredPrompts[0];
+            }
         }
         
         // Properties
@@ -86,7 +88,8 @@ namespace MedCompanion.ViewModels
             {
                 if (SetProperty(ref _customPromptText, value))
                 {
-                    SaveCustomCommand.RaiseCanExecuteChanged();
+                    // Vérification de sécurité: la Command peut ne pas encore exister pendant l'initialisation
+                    SaveCustomCommand?.RaiseCanExecuteChanged();
                 }
             }
         }
