@@ -1092,7 +1092,7 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
             RefreshAttestationsList();
             LoadPatientDocuments();
             LoadPatientFormulaires();
-            LoadPatientOrdonnances();
+            OrdonnanceViewModel.LoadOrdonnances(_selectedPatient.NomComplet);
             LoadPatientSynthesis();
             
             // Vérifier si le patient a des notes structurées
@@ -5081,7 +5081,7 @@ patient: {_selectedPatient.NomComplet}
                 if (success)
                 {
                     // Recharger la liste
-                    LoadPatientOrdonnances();
+                    OrdonnanceViewModel.LoadOrdonnances(_selectedPatient.NomComplet);
                     
                     // Afficher preview
                     if (!string.IsNullOrEmpty(mdPath) && File.Exists(mdPath))
@@ -5312,7 +5312,7 @@ patient: {_selectedPatient.NomComplet}
                 if (success)
                 {
                     // Recharger la liste
-                    LoadPatientOrdonnances();
+                    OrdonnanceViewModel.LoadOrdonnances(_selectedPatient.NomComplet);
 
                     // Reset preview
                     OrdonnancePreviewText.Document = new FlowDocument();
