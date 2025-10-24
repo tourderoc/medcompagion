@@ -2087,8 +2087,7 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
                 StatusTextBlock.Text = message + " ✓ Prêt pour une nouvelle note";
                 StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
                 
-                // Recharger liste notes
-                RefreshNotesList();
+                // OBSOLETE: RefreshNotesList() - La liste se rafraîchit automatiquement via binding sur NoteViewModel.Notes
                 
                 // Placer le focus sur la zone de note brute pour continuer à travailler
                 RawNoteText.Focus();
