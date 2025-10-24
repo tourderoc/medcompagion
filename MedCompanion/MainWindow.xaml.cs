@@ -302,7 +302,7 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
         AnalysePromptsBtn.Click += AnalysePromptsBtn_Click;
         OpenPatientFolderBtn.Click += OpenPatientFolderBtn_Click;
         
-        NotesList.SelectionChanged += NotesList_SelectionChanged;
+        // OBSOLETE: NotesList.SelectionChanged - Géré par binding SelectedItem sur NoteViewModel.SelectedNote
         // RichTextBox n'a pas besoin de TextChanged pour activer le bouton
         
         LettersList.SelectionChanged += LettersList_SelectionChanged;
@@ -674,78 +674,16 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
     }
     
     
+    // OBSOLETE: Géré par NoteViewModel.EditCommand
     private void ModifierNoteButton_Click(object sender, RoutedEventArgs e)
     {
-        // Passer en mode édition
-        StructuredNoteText.IsReadOnly = false;
-        StructuredNoteText.Background = new SolidColorBrush(Colors.White);
-        
-        // Masquer boutons Modifier/Supprimer, afficher bouton Sauvegarder
-        ModifierNoteButton.Visibility = Visibility.Collapsed;
-        SupprimerNoteButton.Visibility = Visibility.Collapsed;
-        ValiderSauvegarderButton.IsEnabled = true;
-        
-        // Focus sur la zone
-        StructuredNoteText.Focus();
-        
-        StatusTextBlock.Text = "✏️ Mode édition activé";
-        StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+        NoteViewModel.EditCommand?.Execute(null);
     }
     
+    // OBSOLETE: Géré par NoteViewModel.DeleteCommand
     private void SupprimerNoteButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_currentEditingFilePath == null)
-        {
-            StatusTextBlock.Text = "⚠️ Aucune note sélectionnée";
-            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
-            return;
-        }
-        
-        // Confirmation de suppression
-        var result = MessageBox.Show(
-            $"Êtes-vous sûr de vouloir supprimer cette note ?\n\n{Path.GetFileName(_currentEditingFilePath)}",
-            "Confirmer la suppression",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning
-        );
-        
-        if (result == MessageBoxResult.Yes)
-        {
-            try
-            {
-                var (success, message) = _storageService.DeleteStructuredNote(_currentEditingFilePath);
-                
-                if (success)
-                {
-                    // Réinitialiser l'interface
-                    _currentEditingFilePath = null;
-                    StructuredNoteText.Document = new FlowDocument();
-                    StructuredNoteText.IsReadOnly = true;
-                    StructuredNoteText.Background = new SolidColorBrush(Color.FromRgb(250, 250, 250));
-                    
-                    // Masquer boutons
-                    ModifierNoteButton.Visibility = Visibility.Collapsed;
-                    SupprimerNoteButton.Visibility = Visibility.Collapsed;
-                    ValiderSauvegarderButton.IsEnabled = false;
-                    
-                    StatusTextBlock.Text = message;
-                    StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
-                    
-                    // Recharger liste notes
-                    RefreshNotesList();
-                }
-                else
-                {
-                    StatusTextBlock.Text = $"❌ {message}";
-                    StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
-                }
-            }
-            catch (Exception ex)
-            {
-                StatusTextBlock.Text = $"❌ {ex.Message}";
-                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
-            }
-        }
+        NoteViewModel.DeleteCommand?.Execute(null);
     }
 
     // ===== RECHERCHE PATIENT =====
@@ -1518,78 +1456,11 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
             PatientSexLabel.Text = "";
     }
 
-    private void RefreshNotesList()
-    {
-        if (_selectedPatient == null)
-        {
-            NotesList.ItemsSource = null;
-            return;
-        }
-        
-        var notes = _patientIndex.GetPatientNotes(_selectedPatient.Id);
-        
-        var noteItems = notes.Select(n => new {
-            DateLabel = n.date.ToString("dd/MM/yyyy HH:mm"),
-            Preview = n.preview,
-            FilePath = n.filePath
-        }).ToList();
-        
-        NotesList.ItemsSource = noteItems;
-    }
-
-    private void NotesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (NotesList.SelectedItem != null)
-        {
-            var item = NotesList.SelectedItem;
-            var filePathProp = item.GetType().GetProperty("FilePath");
-            var filePath = (string)filePathProp!.GetValue(item)!;
-            
-            try
-            {
-                var content = File.ReadAllText(filePath);
-                
-                // Nettoyer le YAML avant affichage
-                var cleanedContent = CleanYamlFromMarkdown(content);
-                
-                // Stocker le fichier en cours d'édition
-                _currentEditingFilePath = filePath;
-                
-                // Charger en mode readonly normal (sans mode consultation)
-                StructuredNoteText.IsReadOnly = true;
-                StructuredNoteText.Background = new SolidColorBrush(Color.FromRgb(250, 250, 250));
-                
-                try
-                {
-                    // Convertir Markdown en FlowDocument formaté
-                    StructuredNoteText.Document = MarkdownFlowDocumentConverter.MarkdownToFlowDocument(cleanedContent);
-                }
-                catch (Exception ex)
-                {
-                    // En cas d'erreur, afficher le texte brut
-                    var fallbackDoc = new FlowDocument();
-                    fallbackDoc.Blocks.Add(new Paragraph(new Run(cleanedContent)));
-                    StructuredNoteText.Document = fallbackDoc;
-                    
-                    StatusTextBlock.Text = $"⚠️ Erreur formatage: {ex.Message}";
-                    StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
-                }
-                
-                // Afficher boutons Modifier et Supprimer
-                ModifierNoteButton.Visibility = Visibility.Visible;
-                SupprimerNoteButton.Visibility = Visibility.Visible;
-                ValiderSauvegarderButton.IsEnabled = false;
-                
-                StatusTextBlock.Text = "📄 Note chargée";
-                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
-            }
-            catch (Exception ex)
-            {
-                StatusTextBlock.Text = $"❌ Erreur lecture: {ex.Message}";
-                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
-            }
-        }
-    }
+    // OBSOLETE: RefreshNotesList - Le binding sur NoteViewModel.Notes se met à jour automatiquement
+    // Cette méthode n'est plus nécessaire avec MVVM
+    
+    // OBSOLETE: NotesList_SelectionChanged - Géré par binding SelectedItem sur NoteViewModel.SelectedNote
+    // Les events OnNoteContentLoaded, OnNoteStatusChanged, etc. gèrent l'affichage
     
     /// <summary>
     /// Nettoie le YAML d'un contenu Markdown (retire le bloc --- ... ---)
