@@ -11,6 +11,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using MedCompanion.Commands;
 using MedCompanion.Models;
 using MedCompanion.Services;
 using MedCompanion.Dialogs;
@@ -186,6 +187,14 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
         NoteViewModel.NoteSaveRequested += OnNoteSaveRequested;
         NoteViewModel.NoteDeleteRequested += OnNoteDeleteRequested;
         NoteViewModel.NotesListRefreshRequested += OnNotesListRefreshRequested;
+        NoteViewModel.NoteClearedAfterSave += OnNoteClearedAfterSave;
+        
+        // IMPORTANT: Abonnement PropertyChanged pour forcer la mise à jour du RichTextBox
+        // (le binding WPF standard ne fonctionne pas bien avec RichTextBox.IsReadOnly)
+        NoteViewModel.PropertyChanged += NoteViewModel_PropertyChanged;
+        
+        // IMPORTANT: Handler TextChanged pour activer le bouton Sauvegarder lors des modifications
+        StructuredNoteText.TextChanged += StructuredNoteText_TextChanged;
         
         // Initialiser le ViewModel de recherche patient
         PatientSearchViewModel = new ViewModels.PatientSearchViewModel(_patientIndex);
@@ -388,10 +397,7 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
             StructuredNoteText.IsReadOnly = true;
             StructuredNoteText.Background = new SolidColorBrush(Color.FromRgb(250, 250, 250));
             
-            // Afficher boutons Modifier et Supprimer
-            ModifierNoteButton.Visibility = Visibility.Visible;
-            SupprimerNoteButton.Visibility = Visibility.Visible;
-            ValiderSauvegarderButton.IsEnabled = false;
+            // NE PAS contrôler manuellement la visibilité - le binding MVVM s'en charge !
         }
         catch (Exception ex)
         {
@@ -416,10 +422,7 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
             StructuredNoteText.IsReadOnly = false;
             StructuredNoteText.Background = new SolidColorBrush(Colors.White);
             
-            // Masquer Modifier, activer Sauvegarder
-            ModifierNoteButton.Visibility = Visibility.Collapsed;
-            SupprimerNoteButton.Visibility = Visibility.Collapsed;
-            ValiderSauvegarderButton.IsEnabled = true;
+            // NE PAS contrôler manuellement la visibilité - le binding MVVM s'en charge !
             ValiderSauvegarderButton.Background = new SolidColorBrush(Color.FromRgb(39, 174, 96)); // Vert
         }
         catch (Exception ex)
@@ -461,8 +464,68 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
     
     private void OnNotesListRefreshRequested(object sender, EventArgs e)
     {
+        // Recharger la liste des notes depuis le ViewModel
+        if (_selectedPatient != null)
+        {
+            NoteViewModel.LoadNotes(_selectedPatient.NomComplet, _patientIndex);
+        }
         // Le binding ItemsSource sur NoteViewModel.Notes se met à jour automatiquement
-        // Pas besoin de rafraîchir manuellement
+    }
+    
+    /// <summary>
+    /// Handler pour vider le RichTextBox après sauvegarde
+    /// </summary>
+    private void OnNoteClearedAfterSave(object sender, EventArgs e)
+    {
+        // Forcer le vidage du RichTextBox en créant un nouveau FlowDocument vide
+        StructuredNoteText.Document = new FlowDocument();
+    }
+    
+    /// <summary>
+    /// Handler pour forcer la synchronisation du RichTextBox avec le ViewModel
+    /// Le binding WPF standard ne fonctionne pas bien avec RichTextBox.IsReadOnly
+    /// </summary>
+    private void NoteViewModel_PropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(NoteViewModel.IsStructuredNoteReadOnly))
+        {
+            // Forcer la mise à jour du RichTextBox
+            StructuredNoteText.IsReadOnly = NoteViewModel.IsStructuredNoteReadOnly;
+            
+            // Changer aussi le Background pour indiquer visuellement le mode
+            if (NoteViewModel.IsStructuredNoteReadOnly)
+            {
+                StructuredNoteText.Background = new SolidColorBrush(Color.FromRgb(250, 250, 250)); // Gris clair (lecture seule)
+            }
+            else
+            {
+                StructuredNoteText.Background = new SolidColorBrush(Colors.White); // Blanc (édition)
+                
+                // IMPORTANT: Quand on passe en mode édition, activer immédiatement le bouton Sauvegarder
+                // Le handler TextChanged ne se déclenche pas au changement de ReadOnly
+                if (NoteViewModel != null)
+                {
+                    NoteViewModel.IsSauvegarderButtonEnabled = true;
+                    ((RelayCommand)NoteViewModel.SaveCommand).RaiseCanExecuteChanged();
+                }
+            }
+        }
+    }
+    
+    /// <summary>
+    /// Handler TextChanged pour activer le bouton Sauvegarder lors des modifications
+    /// </summary>
+    private void StructuredNoteText_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        // Si on est en mode édition (pas readonly), activer le bouton Sauvegarder
+        if (!StructuredNoteText.IsReadOnly && NoteViewModel != null)
+        {
+            NoteViewModel.IsSauvegarderButtonEnabled = true;
+            
+            // IMPORTANT: Forcer la réévaluation du Command, même si la valeur était déjà true
+            // (car le setter ne déclenche pas de notification si la valeur ne change pas)
+            ((RelayCommand)NoteViewModel.SaveCommand).RaiseCanExecuteChanged();
+        }
     }
     
     // ===== COURRIER TYPE =====
@@ -673,18 +736,6 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
         }
     }
     
-    
-    // OBSOLETE: Géré par NoteViewModel.EditCommand
-    private void ModifierNoteButton_Click(object sender, RoutedEventArgs e)
-    {
-        NoteViewModel.EditCommand?.Execute(null);
-    }
-    
-    // OBSOLETE: Géré par NoteViewModel.DeleteCommand
-    private void SupprimerNoteButton_Click(object sender, RoutedEventArgs e)
-    {
-        NoteViewModel.DeleteCommand?.Execute(null);
-    }
 
     // ===== RECHERCHE PATIENT =====
     
@@ -1364,10 +1415,7 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
         
         // Note: NotesList.ItemsSource sera géré automatiquement par le binding sur NoteViewModel.Notes
         
-        // Réinitialiser les boutons
-        ModifierNoteButton.Visibility = Visibility.Collapsed;
-        SupprimerNoteButton.Visibility = Visibility.Collapsed;
-        ValiderSauvegarderButton.IsEnabled = false;
+        // NE PAS contrôler manuellement la visibilité - le binding MVVM s'en charge via NoteViewModel.Reset() !
         
         // Remettre zone structurée en readonly
         StructuredNoteText.IsReadOnly = true;
@@ -1553,10 +1601,7 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
             StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
         }
         
-        // Afficher boutons Modifier et Supprimer
-        ModifierNoteButton.Visibility = Visibility.Visible;
-        SupprimerNoteButton.Visibility = Visibility.Visible;
-        ValiderSauvegarderButton.IsEnabled = false;
+        // NE PAS contrôler manuellement la visibilité - le binding MVVM s'en charge !
     }
     
     /// <summary>
@@ -1612,10 +1657,7 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
         RawNoteText.Text = string.Empty;
         StructuredNoteText.Document = new FlowDocument(); // RichTextBox utilise Document
         
-        // Masquer boutons Modifier/Supprimer
-        ModifierNoteButton.Visibility = Visibility.Collapsed;
-        SupprimerNoteButton.Visibility = Visibility.Collapsed;
-        ValiderSauvegarderButton.IsEnabled = false;
+        // NE PAS contrôler manuellement la visibilité - le binding MVVM s'en charge !
         
         // Réinitialiser fichier en cours
         _currentEditingFilePath = null;
@@ -1959,9 +2001,7 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
                     StructuredNoteText.Document = doc;
                 }
                 
-                // Masquer bouton Modifier, réactiver bouton Sauvegarder en VERT
-                ModifierNoteButton.Visibility = Visibility.Collapsed;
-                ValiderSauvegarderButton.IsEnabled = true;
+                // NE PAS contrôler manuellement la visibilité - le binding MVVM s'en charge !
                 ValiderSauvegarderButton.Background = new SolidColorBrush(Color.FromRgb(39, 174, 96)); // Vert
                 
                 StatusTextBlock.Text = "✓ Note structurée avec succès";
@@ -1984,126 +2024,6 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
         }
     }
 
-    private void ValiderSauvegarderButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_selectedPatient == null)
-        {
-            StatusTextBlock.Text = "⚠️ Patient requis.";
-            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
-            return;
-        }
-
-        // Vérifier que le document n'est pas vide
-        if (StructuredNoteText.Document == null || StructuredNoteText.Document.Blocks.Count == 0)
-        {
-            StatusTextBlock.Text = "⚠️ Aucune note structurée à sauvegarder.";
-            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
-            return;
-        }
-
-        try
-        {
-            // Convertir FlowDocument → Markdown pour sauvegarde
-            var markdownContent = MarkdownFlowDocumentConverter.FlowDocumentToMarkdown(StructuredNoteText.Document);
-            
-            bool success;
-            string message;
-            
-            // Si on édite un fichier existant → Écraser
-            if (_currentEditingFilePath != null)
-            {
-                (success, message) = _storageService.UpdateStructuredNote(
-                    _currentEditingFilePath,
-                    markdownContent
-                );
-                
-                // Garder le même fichier en édition
-                // _currentEditingFilePath reste inchangé
-            }
-            else
-            {
-                // Sinon → Créer un nouveau fichier
-                string? filePath;
-                
-                // Si c'est un courrier → Utiliser LetterService.SaveDraft
-                if (_isCurrentContentLetter)
-                {
-                    (success, message, filePath) = _letterService.SaveDraft(
-                        _selectedPatient.NomComplet,
-                        markdownContent
-                    );
-                    _isCurrentContentLetter = false; // Réinitialiser le flag
-                }
-                else
-                {
-                    // Note normale → Utiliser StorageService
-                    (success, message, filePath) = _storageService.SaveStructuredNote(
-                        _selectedPatient.NomComplet,
-                        markdownContent
-                    );
-                }
-                
-                // Stocker le nouveau fichier pour futures éditions
-                if (success && filePath != null)
-                {
-                    _currentEditingFilePath = filePath;
-                }
-            }
-
-            if (success)
-            {
-                // Si c'est un courrier brouillon → Le finaliser automatiquement
-                bool isLetter = _currentEditingFilePath != null && _currentEditingFilePath.Contains("\\courriers\\");
-                
-                if (isLetter && _currentEditingFilePath != null)
-                {
-                    var (validateSuccess, validateMessage) = _letterService.ValidateLetter(_currentEditingFilePath);
-                    if (validateSuccess)
-                    {
-                        message = "✅ Courrier sauvegardé et finalisé";
-                    }
-                }
-                
-                // RESET AUTOMATIQUE après sauvegarde réussie
-                // Vider les zones de texte
-                RawNoteText.Text = string.Empty;
-                StructuredNoteText.Document = new FlowDocument();
-                
-                // Remettre zone structurée en readonly
-                StructuredNoteText.IsReadOnly = true;
-                StructuredNoteText.Background = new SolidColorBrush(Color.FromRgb(250, 250, 250));
-                
-                // Masquer tous les boutons d'édition
-                ModifierNoteButton.Visibility = Visibility.Collapsed;
-                SupprimerNoteButton.Visibility = Visibility.Collapsed;
-                ValiderSauvegarderButton.IsEnabled = false;
-                
-                // Réinitialiser le fichier en cours
-                _currentEditingFilePath = null;
-                
-                // Désélectionner l'élément dans la liste
-                NotesList.SelectedItem = null;
-                
-                StatusTextBlock.Text = message + " ✓ Prêt pour une nouvelle note";
-                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
-                
-                // OBSOLETE: RefreshNotesList() - La liste se rafraîchit automatiquement via binding sur NoteViewModel.Notes
-                
-                // Placer le focus sur la zone de note brute pour continuer à travailler
-                RawNoteText.Focus();
-            }
-            else
-            {
-                StatusTextBlock.Text = $"❌ {message}";
-                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
-            }
-        }
-        catch (Exception ex)
-        {
-            StatusTextBlock.Text = $"❌ {ex.Message}";
-            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
-        }
-    }
 
     // ===== CHAT IA =====
     

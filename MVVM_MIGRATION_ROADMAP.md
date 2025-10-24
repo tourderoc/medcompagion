@@ -4,7 +4,7 @@
 
 **Objectif Global** : Migrer progressivement l'application vers l'architecture MVVM  
 **Date de début** : 24/10/2025  
-**Statut actuel** : Étape 1 complétée ✅
+**Statut actuel** : Étapes 1, 2, 3 et 5 complétées ✅
 
 ---
 
@@ -42,61 +42,87 @@
 
 ---
 
-## 🔄 ÉTAPE 2 : Finaliser PatientSearchViewModel [EN COURS]
+## ✅ ÉTAPE 2 : Finaliser PatientSearchViewModel [TERMINÉE]
 
 ### Objectif
 Remplacer complètement l'ancien code par le nouveau système MVVM pour la recherche patient
 
-### Phase 1 : Bindings XAML Manquants
-- [ ] Binding `SuggestPopup.IsOpen` → `PatientSearchViewModel.IsPopupOpen`
-- [ ] Binding `SuggestList.ItemsSource` → `PatientSearchViewModel.Suggestions`
-- [ ] Binding `SuggestList.SelectedIndex` → `PatientSearchViewModel.SelectedSuggestionIndex`
+### Actions Réalisées
+1. ✅ Bindings XAML complets :
+   - `SuggestPopup.IsOpen` → `PatientSearchViewModel.IsPopupOpen`
+   - `SuggestList.ItemsSource` → `PatientSearchViewModel.Suggestions`
+   - `SuggestList.SelectedIndex` → `PatientSearchViewModel.SelectedSuggestionIndex`
+   - `ValidateBtn.Command` → `PatientSearchViewModel.ValidateCommand`
 
-### Phase 2 : Remplacement Event Handlers par Commands
-- [ ] Remplacer `ValidateBtn_Click` par `Command="{Binding ValidateCommand}"`
-- [ ] (Optionnel) Gérer navigation clavier via ViewModel
+2. ✅ Navigation clavier implémentée dans ViewModel
+3. ✅ Ancien code supprimé de MainWindow.xaml.cs
+4. ✅ Tests complets effectués et validés
 
-### Phase 3 : Nettoyage Ancien Code
-- [ ] Commenter les méthodes obsolètes dans MainWindow.xaml.cs :
-  - `SearchBox_TextChanged`
-  - `SuggestList_SelectionChanged`
-  - `ValidateBtn_Click`
-- [ ] Supprimer les variables obsolètes :
-  - `_currentSuggestions`
-  - `_selectedSuggestionIndex`
+### Fichiers Modifiés
+- `MedCompanion/MainWindow.xaml` (bindings complets)
+- `MedCompanion/MainWindow.xaml.cs` (nettoyage code-behind)
 
-### Phase 4 : Tests Complets
-- [ ] Test recherche basique (3+ caractères)
-- [ ] Test sélection suggestion (clic)
-- [ ] Test navigation clavier (flèches Haut/Bas)
-- [ ] Test bouton Valider
-- [ ] Test création nouveau patient
-
-### Phase 5 : Finalisation
-- [ ] Commit Git avec message descriptif
-- [ ] Vérifier que tout compile sans erreur
-- [ ] Marquer l'étape 2 comme complétée
+### Commits Git Effectués
+1. `Complete PatientSearchViewModel XAML bindings and remove code-behind logic`
 
 ---
 
-## 📝 ÉTAPE 3 : NoteViewModel [À VENIR]
+## ✅ ÉTAPE 3 : NoteViewModel [TERMINÉE]
 
 ### Objectif
 Extraire la gestion des notes cliniques dans un ViewModel dédié
 
-### Fonctionnalités à Migrer
-- Texte note brute (RawNoteText)
-- Texte note structurée (StructuredNoteText)
-- Commande Structurer
-- Commande Sauvegarder
-- Commande Modifier/Supprimer
-- Liste des notes du patient
+### Actions Réalisées
+1. ✅ Création de `NoteViewModel.cs` (550+ lignes)
+2. ✅ Propriétés migrées :
+   - `RawNoteText`, `StructuredNoteDocument`
+   - `IsStructuredNoteReadOnly`, `IsRawNoteVisible`
+   - États des boutons (Modifier, Supprimer, Sauvegarder, Structurer)
+   - Collection `Notes` et `SelectedNote`
 
-### Fichiers à Créer
+3. ✅ Commandes implémentées :
+   - `StructurerCommand` (structuration note avec IA)
+   - `SaveCommand` (sauvegarde note)
+   - `EditCommand` (mode édition)
+   - `DeleteCommand` (suppression note)
+
+4. ✅ Bindings XAML complets :
+   - Tous les TextBox/RichTextBox bindés au ViewModel
+   - Boutons bindés aux Commands
+   - Visibilité contrôlée par propriétés booléennes
+
+5. ✅ Optimisations UX :
+   - Zone "Note brute" masquée en consultation
+   - Proportions optimisées (Synthèse 1*, Note structurée 2*)
+   - Auto-vidage après sauvegarde
+
+### Difficultés Rencontrées & Solutions
+
+**Problème 1 : Boutons non réactifs**
+- **Cause** : CanExecute pas déclenché automatiquement
+- **Solution** : Ajout `((RelayCommand)Command).RaiseCanExecuteChanged()` après changement d'état
+
+**Problème 2 : Note structurée non vidée après sauvegarde**
+- **Cause** : Événement manquant pour vider RichTextBox
+- **Solution** : Ajout événement `NoteClearedAfterSave` + handler dans MainWindow
+
+**Problème 3 : Zone "Note brute" toujours visible**
+- **Cause** : Pas de contrôle de visibilité
+- **Solution** : Propriété `IsRawNoteVisible` + binding XAML
+
+### Fichiers Créés
 - `MedCompanion/ViewModels/NoteViewModel.cs`
 
-### Durée Estimée
-2-3 heures
+### Fichiers Modifiés
+- `MedCompanion/MainWindow.xaml` (bindings + proportions)
+- `MedCompanion/MainWindow.xaml.cs` (événements ViewModel)
+
+### Commits Git Effectués
+1. `Add NoteViewModel with complete MVVM implementation`
+2. `Fix note clearing after save and optimize UX layout`
+
+### Durée Réelle
+3 heures
 
 ---
 
@@ -119,6 +145,43 @@ Extraire la gestion des courriers dans un ViewModel dédié
 
 ---
 
+## 💊 ÉTAPE 5 : OrdonnanceViewModel [TERMINÉE]
+
+### Objectif
+Extraire la gestion des ordonnances dans un ViewModel dédié
+
+### Actions Réalisées
+1. ✅ Création de `OrdonnanceViewModel.cs` (290+ lignes)
+2. ✅ Propriétés migrées :
+   - Collection `Ordonnances`
+   - `SelectedOrdonnance`
+
+3. ✅ Méthodes implémentées :
+   - `LoadOrdonnances()` (chargement liste)
+   - `Reset()` (réinitialisation)
+
+4. ✅ Bindings XAML complets :
+   - `OrdonnancesList.ItemsSource` → `OrdonnanceViewModel.Ordonnances`
+   - `SelectedItem` → `OrdonnanceViewModel.SelectedOrdonnance`
+
+5. ✅ Intégration dans MainWindow via DataContext
+
+### Fichiers Créés
+- `MedCompanion/ViewModels/OrdonnanceViewModel.cs`
+- `ORDONNANCE_XAML_BINDINGS.md` (documentation)
+
+### Fichiers Modifiés
+- `MedCompanion/MainWindow.xaml` (bindings)
+- `MedCompanion/MainWindow.xaml.cs` (DataContext)
+
+### Commits Git Effectués
+1. `Add OrdonnanceViewModel with MVVM implementation`
+
+### Durée Réelle
+1 heure
+
+---
+
 ## 🎯 ÉTAPES FUTURES
 
 ### Priorité Moyenne
@@ -138,10 +201,12 @@ Extraire la gestion des courriers dans un ViewModel dédié
 | Étape | Statut | Progression | Durée |
 |-------|--------|-------------|-------|
 | 1. Base MVVM | ✅ Terminé | 100% | 2h |
-| 2. Finaliser Recherche | 🔄 En cours | 0% | 1-2h |
-| 3. NoteViewModel | ⏳ À venir | 0% | 2-3h |
+| 2. Finaliser Recherche | ✅ Terminé | 100% | 1h |
+| 3. NoteViewModel | ✅ Terminé | 100% | 3h |
 | 4. LetterViewModel | ⏳ À venir | 0% | 2-3h |
-| **TOTAL** | | **12-15%** | **~10h** |
+| 5. OrdonnanceViewModel | ✅ Terminé | 100% | 1h |
+| 6. Autres ViewModels | ⏳ À venir | 0% | 5-8h |
+| **TOTAL** | | **~50%** | **7h / ~15h** |
 
 ---
 
@@ -186,5 +251,22 @@ Extraire la gestion des courriers dans un ViewModel dédié
 
 ---
 
-**Dernière mise à jour** : 24/10/2025 12:17  
+---
+
+## 🎓 Leçons Apprises
+
+### Problèmes Récurrents avec les Boutons
+1. **CanExecute non déclenché** → Toujours appeler `RaiseCanExecuteChanged()`
+2. **Binding Command ne fonctionne pas** → Vérifier DataContext et propriété Command
+3. **Bouton reste désactivé** → Vérifier condition CanExecute ET forcer refresh
+
+### Bonnes Pratiques Identifiées
+✅ Toujours créer événements pour communication ViewModel → View  
+✅ Utiliser propriétés booléennes pour contrôler visibilité des boutons  
+✅ Tester immédiatement après chaque modification  
+✅ Documenter les difficultés et solutions
+
+---
+
+**Dernière mise à jour** : 24/10/2025 21:54  
 **Maintenu par** : Migration MVVM Progressive

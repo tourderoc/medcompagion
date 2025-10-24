@@ -523,12 +523,12 @@
             <Border Grid.Column="4" Background="White" CornerRadius="8" Padding="15" BorderBrush="#E0E0E0" BorderThickness="1">
                 <Grid>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="2*"/>
+                        <RowDefinition Height="1*"/>
                         <RowDefinition Height="5"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="0.8*"/>
                         <RowDefinition Height="3"/>
-                        <RowDefinition Height="1*"/>
+                        <RowDefinition Height="2*"/>
                     </Grid.RowDefinitions>
                     
                     <!-- 📊 SYNTHÈSE PATIENT (toujours visible en haut) -->
@@ -679,8 +679,8 @@
                                 BorderThickness="0"
                                 Cursor="Hand"
                                 Margin="0,0,0,5"
-                                Command="{Binding NoteViewModel.StructurerCommand}"
-                                Click="StructurerButton_Click">
+                                Visibility="{Binding NoteViewModel.IsStructurerButtonVisible, Converter={StaticResource BoolToVisibilityConverter}}"
+                                Command="{Binding NoteViewModel.StructurerCommand}">
                             <Button.Style>
                                 <Style TargetType="Button">
                                     <Setter Property="Template">
@@ -722,8 +722,7 @@
                                     BorderThickness="0"
                                     Cursor="Hand"
                                     Visibility="{Binding NoteViewModel.IsModifierButtonVisible, Converter={StaticResource BoolToVisibilityConverter}}"
-                                    Command="{Binding NoteViewModel.EditCommand}"
-                                    Click="ModifierNoteButton_Click">
+                                    Command="{Binding NoteViewModel.EditCommand}">
                                 <Button.Style>
                                     <Style TargetType="Button">
                                         <Setter Property="Template">
@@ -755,8 +754,7 @@
                                     BorderThickness="0"
                                     Cursor="Hand"
                                     Visibility="{Binding NoteViewModel.IsSupprimerButtonVisible, Converter={StaticResource BoolToVisibilityConverter}}"
-                                    Command="{Binding NoteViewModel.DeleteCommand}"
-                                    Click="SupprimerNoteButton_Click">
+                                    Command="{Binding NoteViewModel.DeleteCommand}">
                                 <Button.Style>
                                     <Style TargetType="Button">
                                         <Setter Property="Template">
@@ -787,8 +785,8 @@
                                 Foreground="White"
                                 BorderThickness="0"
                                 Cursor="Hand"
-                                Command="{Binding NoteViewModel.SaveCommand}"
-                                Click="ValiderSauvegarderButton_Click">
+                                Visibility="{Binding NoteViewModel.IsSauvegarderButtonVisible, Converter={StaticResource BoolToVisibilityConverter}}"
+                                Command="{Binding NoteViewModel.SaveCommand}">
                             <Button.Style>
                                 <Style TargetType="Button">
                                     <Setter Property="Template">
@@ -814,7 +812,11 @@
                     </StackPanel>
                     
                     <!-- Note brute -->
-                    <Grid x:Name="RawNoteGrid" Grid.Row="3" MinHeight="80" MaxHeight="120">
+                    <Grid x:Name="RawNoteGrid" 
+                          Grid.Row="3" 
+                          MinHeight="80" 
+                          MaxHeight="120"
+                          Visibility="{Binding NoteViewModel.IsRawNoteVisible, Converter={StaticResource BoolToVisibilityConverter}}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
@@ -822,6 +824,7 @@
                         <TextBlock x:Name="RawNoteLabel" Grid.Row="0" Text="Note brute" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,4" Foreground="#2C3E50"/>
                         <Border Grid.Row="1" BorderBrush="#BDC3C7" BorderThickness="1" CornerRadius="6">
                             <TextBox x:Name="RawNoteText" 
+                                     Text="{Binding NoteViewModel.RawNoteText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                      AcceptsReturn="True" 
                                      TextWrapping="Wrap" 
                                      VerticalScrollBarVisibility="Visible"
@@ -842,14 +845,15 @@
                         <TextBlock x:Name="StructuredNoteLabel" Grid.Row="0" Text="Note structurée" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,4" Foreground="#2C3E50"/>
                         <Border Grid.Row="1" BorderBrush="#BDC3C7" BorderThickness="1" CornerRadius="6">
                             <RichTextBox x:Name="StructuredNoteText" 
-                                         IsReadOnly="True"
+                                         IsReadOnly="{Binding NoteViewModel.IsStructuredNoteReadOnly}"
                                          VerticalScrollBarVisibility="Visible"
                                          HorizontalScrollBarVisibility="Disabled"
                                          Background="#FAFAFA"
                                          FontSize="13"
                                          Padding="12"
                                          BorderThickness="0"
-                                         AcceptsTab="False"/>
+                                         AcceptsTab="False"
+                                         TextChanged="StructuredNoteText_TextChanged"/>
                         </Border>
                     </Grid>
                 </Grid>

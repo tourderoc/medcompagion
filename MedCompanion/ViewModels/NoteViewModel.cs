@@ -67,7 +67,35 @@ namespace MedCompanion.ViewModels
         public bool IsSauvegarderButtonEnabled
         {
             get => _isSauvegarderButtonEnabled;
-            set => SetProperty(ref _isSauvegarderButtonEnabled, value);
+            set
+            {
+                if (SetProperty(ref _isSauvegarderButtonEnabled, value))
+                {
+                    // Notifier SaveCommand que son CanExecute a changé
+                    ((RelayCommand)SaveCommand).RaiseCanExecuteChanged();
+                }
+            }
+        }
+
+        private bool _isStructurerButtonVisible = true;
+        public bool IsStructurerButtonVisible
+        {
+            get => _isStructurerButtonVisible;
+            set => SetProperty(ref _isStructurerButtonVisible, value);
+        }
+
+        private bool _isSauvegarderButtonVisible = false;
+        public bool IsSauvegarderButtonVisible
+        {
+            get => _isSauvegarderButtonVisible;
+            set => SetProperty(ref _isSauvegarderButtonVisible, value);
+        }
+
+        private bool _isRawNoteVisible = true;
+        public bool IsRawNoteVisible
+        {
+            get => _isRawNoteVisible;
+            set => SetProperty(ref _isRawNoteVisible, value);
         }
 
         private ObservableCollection<NoteItem> _notes = new ObservableCollection<NoteItem>();
@@ -189,6 +217,8 @@ namespace MedCompanion.ViewModels
             IsModifierButtonVisible = false;
             IsSupprimerButtonVisible = false;
             IsSauvegarderButtonEnabled = false;
+            IsSauvegarderButtonVisible = false;
+            IsStructurerButtonVisible = true;
             _currentEditingFilePath = null;
             _currentPatientName = null;
             Notes.Clear();
@@ -215,13 +245,15 @@ namespace MedCompanion.ViewModels
                 // Mode lecture seule
                 IsStructuredNoteReadOnly = true;
 
-                // Convertir en FlowDocument (sera fait par un converter dans le code-behind)
-                // Le ViewModel stocke juste l'état, pas la conversion Markdown→FlowDocument
-                
-                // Afficher boutons
+                // MASQUER la zone Note brute en consultation
+                IsRawNoteVisible = false;
+
+                // Afficher SEULEMENT Modifier et Supprimer
                 IsModifierButtonVisible = true;
                 IsSupprimerButtonVisible = true;
                 IsSauvegarderButtonEnabled = false;
+                IsSauvegarderButtonVisible = false;
+                IsStructurerButtonVisible = false;
 
                 RaiseStatusMessage("📄 Note chargée");
 
@@ -314,6 +346,11 @@ namespace MedCompanion.ViewModels
         public event EventHandler<string?>? NoteSaveRequested;
 
         /// <summary>
+        /// Événement déclenché pour vider l'aperçu après sauvegarde
+        /// </summary>
+        public event EventHandler? NoteClearedAfterSave;
+
+        /// <summary>
         /// Complète la sauvegarde après conversion Markdown (appelé par MainWindow)
         /// </summary>
         public void CompleteSave(string markdown)
@@ -352,10 +389,15 @@ namespace MedCompanion.ViewModels
                     IsModifierButtonVisible = false;
                     IsSupprimerButtonVisible = false;
                     IsSauvegarderButtonEnabled = false;
+                    IsSauvegarderButtonVisible = false;
+                    IsStructurerButtonVisible = true;
                     _currentEditingFilePath = null;
                     SelectedNote = null;
 
                     RaiseStatusMessage(message + " ✓ Prêt pour une nouvelle note");
+
+                    // Déclencher événement pour forcer MainWindow à vider le RichTextBox
+                    NoteClearedAfterSave?.Invoke(this, EventArgs.Empty);
 
                     // Recharger liste
                     NotesListRefreshRequested?.Invoke(this, EventArgs.Empty);
@@ -371,18 +413,26 @@ namespace MedCompanion.ViewModels
             }
         }
 
-        /// <summary>
-        /// Passe en mode édition
-        /// </summary>
-        private void EnterEditMode()
-        {
-            IsStructuredNoteReadOnly = false;
-            IsModifierButtonVisible = false;
-            IsSupprimerButtonVisible = false;
-            IsSauvegarderButtonEnabled = true;
+    /// <summary>
+    /// Passe en mode édition
+    /// </summary>
+    private void EnterEditMode()
+    {
+        IsStructuredNoteReadOnly = false;
+        IsModifierButtonVisible = false;
+        IsSupprimerButtonVisible = false;
+        IsSauvegarderButtonEnabled = true;
+        IsSauvegarderButtonVisible = true;
+        IsStructurerButtonVisible = true;
+        
+        // Ré-afficher la zone Note brute (au cas où on veut ajouter du contenu)
+        IsRawNoteVisible = true;
+        
+        // IMPORTANT: Forcer la réévaluation du Command même si la valeur était déjà true
+        ((RelayCommand)SaveCommand).RaiseCanExecuteChanged();
 
-            RaiseStatusMessage("✏️ Mode édition activé");
-        }
+        RaiseStatusMessage("✏️ Mode édition activé");
+    }
 
         /// <summary>
         /// Supprime la note courante
@@ -415,23 +465,26 @@ namespace MedCompanion.ViewModels
 
                 if (success)
                 {
-                    // Réinitialiser l'interface
-                    _currentEditingFilePath = null;
+                    // Reset automatique après sauvegarde
+                    RawNoteText = string.Empty;
                     StructuredNoteDocument = new FlowDocument();
                     IsStructuredNoteReadOnly = true;
                     IsModifierButtonVisible = false;
                     IsSupprimerButtonVisible = false;
                     IsSauvegarderButtonEnabled = false;
+                    IsSauvegarderButtonVisible = false;
+                    IsStructurerButtonVisible = true;
+                    IsRawNoteVisible = true; // Ré-afficher pour une nouvelle note
+                    _currentEditingFilePath = null;
                     SelectedNote = null;
 
-                    RaiseStatusMessage(message);
+                    RaiseStatusMessage(message + " ✓ Prêt pour une nouvelle note");
+
+                    // Déclencher événement pour forcer MainWindow à vider le RichTextBox
+                    NoteClearedAfterSave?.Invoke(this, EventArgs.Empty);
 
                     // Recharger liste
                     NotesListRefreshRequested?.Invoke(this, EventArgs.Empty);
-                }
-                else
-                {
-                    RaiseStatusMessage($"❌ {message}");
                 }
             }
             catch (Exception ex)
