@@ -1180,28 +1180,28 @@ CONTRAINTES DE STYLE
         {
             try
             {
-                // Détecter si c'est une attestation (chemin contient /attestations/)
+                System.Diagnostics.Debug.WriteLine($"[ExportToDocx] DÉBUT - Patient: {nomComplet}, MD Path: {markdownFilePath}");
+                
+                // Détecter le type de document (attestation, ordonnance, ou courrier)
                 bool isAttestation = markdownFilePath.Contains(Path.DirectorySeparatorChar + "attestations" + Path.DirectorySeparatorChar);
+                bool isOrdonnance = markdownFilePath.Contains(Path.DirectorySeparatorChar + "ordonnances" + Path.DirectorySeparatorChar);
+
+                System.Diagnostics.Debug.WriteLine($"[ExportToDocx] Type détecté - Attestation: {isAttestation}, Ordonnance: {isOrdonnance}");
+
+                // CORRECTION : Utiliser le dossier du fichier .md source au lieu de recalculer avec GetPatientDirectory()
+                // Cela garantit que le .docx est créé dans le MÊME dossier que le .md
+                string courrierDir = Path.GetDirectoryName(markdownFilePath) 
+                    ?? throw new InvalidOperationException("Impossible d'extraire le dossier du fichier markdown");
                 
-                var patientDir = _storageService.GetPatientDirectory(nomComplet);
-                string courrierDir;
-                
-                if (isAttestation)
-                {
-                    // Pour les attestations : créer le .docx dans le dossier attestations
-                    courrierDir = Path.Combine(patientDir, "attestations");
-                }
-                else
-                {
-                    // Pour les courriers : créer le .docx dans le dossier courriers
-                    courrierDir = Path.Combine(patientDir, "courriers");
-                }
-                
+                System.Diagnostics.Debug.WriteLine($"[ExportToDocx] Dossier cible (extrait du .md): {courrierDir}");
                 Directory.CreateDirectory(courrierDir);
+                System.Diagnostics.Debug.WriteLine($"[ExportToDocx] Dossier créé/vérifié");
 
                 var baseName = Path.GetFileNameWithoutExtension(markdownFilePath);
                 var docxFileName = $"{baseName}.docx";
                 var docxPath = Path.Combine(courrierDir, docxFileName);
+
+                System.Diagnostics.Debug.WriteLine($"[ExportToDocx] Nom de fichier: {docxFileName}, Chemin complet: {docxPath}");
 
                 // Gérer les doublons
                 int version = 2;
@@ -1212,9 +1212,12 @@ CONTRAINTES DE STYLE
                     version++;
                 }
 
+                System.Diagnostics.Debug.WriteLine($"[ExportToDocx] Création du document Word...");
+                
                 // Créer le document Word avec format A4 professionnel
                 using (WordprocessingDocument wordDoc = WordprocessingDocument.Create(docxPath, WordprocessingDocumentType.Document))
                 {
+                    System.Diagnostics.Debug.WriteLine($"[ExportToDocx] WordprocessingDocument créé");
                     MainDocumentPart mainPart = wordDoc.AddMainDocumentPart();
                     mainPart.Document = new DocumentFormat.OpenXml.Wordprocessing.Document();
                     Body body = mainPart.Document.AppendChild(new Body());
@@ -1449,7 +1452,11 @@ CONTRAINTES DE STYLE
                     
                     // Ajouter les propriétés de section à la fin
                     body.Append(sectionProps);
+                    
+                    System.Diagnostics.Debug.WriteLine($"[ExportToDocx] Document Word construit, sauvegarde...");
                 }
+
+                System.Diagnostics.Debug.WriteLine($"[ExportToDocx] Document Word sauvegardé");
 
                 // ===== EMPREINTE SHA-256 =====
                 if (_settings.EnableDigitalSignature)
@@ -1469,10 +1476,13 @@ CONTRAINTES DE STYLE
                     File.WriteAllText(markdownFilePath, content);
                 }
 
+                System.Diagnostics.Debug.WriteLine($"[ExportToDocx] ✅ SUCCÈS - Fichier créé: {docxPath}");
                 return (true, $"✅ Document créé: {docxFileName}", docxPath);
             }
             catch (Exception ex)
             {
+                System.Diagnostics.Debug.WriteLine($"[ExportToDocx] ❌ EXCEPTION: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"[ExportToDocx] Stack trace: {ex.StackTrace}");
                 return (false, $"❌ Erreur export .docx: {ex.Message}", string.Empty);
             }
         }

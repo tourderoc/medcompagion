@@ -29,6 +29,9 @@ public partial class MainWindow : Window
     private readonly TemplateExtractorService _templateExtractor;
     private readonly TemplateManagerService _templateManager;
     private readonly AttestationService _attestationService;
+    private readonly FormulaireAssistantService _formulaireService;
+    private readonly OrdonnanceService _ordonnanceService;
+    private readonly SynthesisService _synthesisService;
     private readonly AppSettings _settings;
     
     private PatientIndexEntry? _selectedPatient;
@@ -152,6 +155,9 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         _templateExtractor = new TemplateExtractorService(_openAIService);
         _templateManager = new TemplateManagerService();
         _attestationService = new AttestationService(_storageService, _letterService, _openAIService);
+        _formulaireService = new FormulaireAssistantService(_openAIService);
+        _ordonnanceService = new OrdonnanceService(_letterService, _storageService);
+        _synthesisService = new SynthesisService(_openAIService, _storageService, _contextLoader);
         
         // Vérifier la clé API
         if (!_openAIService.IsApiKeyConfigured())
@@ -248,6 +254,13 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         ModifierAttestationButton.Click += ModifierAttestationButton_Click;
         SupprimerAttestationButton.Click += SupprimerAttestationButton_Click;
         ImprimerAttestationButton.Click += ImprimerAttestationButton_Click;
+        
+        // Formulaires
+        FormulaireTypeCombo.SelectionChanged += FormulaireTypeCombo_SelectionChanged;
+        PreremplirFormulaireButton.Click += PreremplirFormulaireButton_Click;
+        
+        // Synthèse
+        GenerateSynthesisButton.Click += GenerateSynthesisButton_Click;
     }
     
     // ===== COURRIER TYPE =====
@@ -1189,12 +1202,15 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
             PatientSexLabel.Text = patient.Sexe == "H" ? "Homme" : patient.Sexe == "F" ? "Femme" : "";
         }
         
-        // Charger notes, courriers, documents et échanges sauvegardés
+        // Charger notes, courriers, documents, formulaires, ordonnances, synthèse et échanges sauvegardés
         RefreshNotesList();
         RefreshLettersList();
         LoadSavedExchanges();
         RefreshAttestationsList();
         LoadPatientDocuments();
+        LoadPatientFormulaires();
+        LoadPatientOrdonnances();
+        LoadPatientSynthesis();
         
         // Vérifier si le patient a des notes structurées
         bool hasNotes = PatientHasStructuredNotes(patient.NomComplet);
@@ -1519,10 +1535,32 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
                 // Stocker le fichier en cours d'édition
                 _currentEditingFilePath = filePath;
                 
-                // Activer MODE CONSULTATION
-                EnterConsultationMode(cleanedContent);
+                // Charger en mode readonly normal (sans mode consultation)
+                StructuredNoteText.IsReadOnly = true;
+                StructuredNoteText.Background = new SolidColorBrush(Color.FromRgb(250, 250, 250));
                 
-                StatusTextBlock.Text = "📄 Note chargée (mode consultation)";
+                try
+                {
+                    // Convertir Markdown en FlowDocument formaté
+                    StructuredNoteText.Document = MarkdownFlowDocumentConverter.MarkdownToFlowDocument(cleanedContent);
+                }
+                catch (Exception ex)
+                {
+                    // En cas d'erreur, afficher le texte brut
+                    var fallbackDoc = new FlowDocument();
+                    fallbackDoc.Blocks.Add(new Paragraph(new Run(cleanedContent)));
+                    StructuredNoteText.Document = fallbackDoc;
+                    
+                    StatusTextBlock.Text = $"⚠️ Erreur formatage: {ex.Message}";
+                    StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+                }
+                
+                // Afficher boutons Modifier et Supprimer
+                ModifierNoteButton.Visibility = Visibility.Visible;
+                SupprimerNoteButton.Visibility = Visibility.Visible;
+                ValiderSauvegarderButton.IsEnabled = false;
+                
+                StatusTextBlock.Text = "📄 Note chargée";
                 StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
             }
             catch (Exception ex)
@@ -1586,9 +1624,12 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
             // Sauvegarder la référence
             _notesGrid = parentGrid;
             
-            // Masquer Row 1 (Note brute) et Row 2 (séparateur)
-            parentGrid.RowDefinitions[1].Height = new GridLength(0);
-            parentGrid.RowDefinitions[2].Height = new GridLength(0);
+            // Masquer Row 0 (Synthèse), Row 1 (séparateur), Row 2 (Actions), Row 3 (Note brute) et Row 4 (séparateur)
+            parentGrid.RowDefinitions[0].Height = new GridLength(0); // Synthèse
+            parentGrid.RowDefinitions[1].Height = new GridLength(0); // Séparateur
+            parentGrid.RowDefinitions[2].Height = new GridLength(0); // Actions
+            parentGrid.RowDefinitions[3].Height = new GridLength(0); // Note brute
+            parentGrid.RowDefinitions[4].Height = new GridLength(0); // Séparateur
         }
         
         // Masquer le label "Note brute" et le label "Note structurée"
@@ -1645,13 +1686,25 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         // Restaurer les RowDefinitions
         if (_notesGrid != null)
         {
-            // Row 1: Note brute (MinHeight=80, MaxHeight=120)
-            _notesGrid.RowDefinitions[1].Height = new GridLength(1, GridUnitType.Star);
-            _notesGrid.RowDefinitions[1].MinHeight = 80;
-            _notesGrid.RowDefinitions[1].MaxHeight = 120;
+            // Row 0: Synthèse (Auto)
+            _notesGrid.RowDefinitions[0].Height = GridLength.Auto;
             
-            // Row 2: Séparateur (3px)
-            _notesGrid.RowDefinitions[2].Height = new GridLength(3);
+            // Row 1: Séparateur (10px)
+            _notesGrid.RowDefinitions[1].Height = new GridLength(10);
+            
+            // Row 2: Actions (Auto)
+            _notesGrid.RowDefinitions[2].Height = GridLength.Auto;
+            
+            // Row 3: Note brute (MinHeight=80, MaxHeight=120)
+            _notesGrid.RowDefinitions[3].Height = new GridLength(1, GridUnitType.Star);
+            _notesGrid.RowDefinitions[3].MinHeight = 80;
+            _notesGrid.RowDefinitions[3].MaxHeight = 120;
+            
+            // Row 4: Séparateur (3px)
+            _notesGrid.RowDefinitions[4].Height = new GridLength(3);
+            
+            // Row 5: Note structurée (*)
+            _notesGrid.RowDefinitions[5].Height = new GridLength(1, GridUnitType.Star);
         }
         
         // Réafficher les labels
@@ -1692,7 +1745,7 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         
         while (parent != null)
         {
-            if (parent is Grid grid && grid.RowDefinitions.Count == 4)
+            if (parent is Grid grid && grid.RowDefinitions.Count == 6)
             {
                 return grid;
             }
@@ -4339,6 +4392,691 @@ patient: {_selectedPatient.NomComplet}
         }
     }
     
+    // ===== FORMULAIRES =====
+    
+    private void FormulaireTypeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (FormulaireTypeCombo.SelectedIndex <= 0 || _selectedPatient == null)
+        {
+            // Aucun formulaire sélectionné ou pas de patient → Tout masquer
+            PreremplirFormulaireButton.Visibility = Visibility.Collapsed;
+            PreremplirFormulaireButton.IsEnabled = false;
+            OuvrirModelePAIButton.Visibility = Visibility.Collapsed;
+            OuvrirModelePAIButton.IsEnabled = false;
+            return;
+        }
+        
+        var selectedItem = FormulaireTypeCombo.SelectedItem as ComboBoxItem;
+        if (selectedItem?.Tag is string formulaireType)
+        {
+            if (formulaireType == "PAI")
+            {
+                // PAI sélectionné → Afficher bouton "Ouvrir modèle", masquer bouton IA
+                PreremplirFormulaireButton.Visibility = Visibility.Collapsed;
+                PreremplirFormulaireButton.IsEnabled = false;
+                
+                OuvrirModelePAIButton.Visibility = Visibility.Visible;
+                OuvrirModelePAIButton.IsEnabled = true;
+                
+                StatusTextBlock.Text = "🏫 PAI sélectionné - Cliquez pour ouvrir le modèle PDF";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+            }
+            else if (formulaireType == "MDPH")
+            {
+                // MDPH sélectionné → Afficher bouton IA, masquer bouton Ouvrir
+                OuvrirModelePAIButton.Visibility = Visibility.Collapsed;
+                OuvrirModelePAIButton.IsEnabled = false;
+                
+                PreremplirFormulaireButton.Visibility = Visibility.Visible;
+                PreremplirFormulaireButton.IsEnabled = true;
+                
+                StatusTextBlock.Text = "📋 MDPH sélectionné - Cliquez sur 'Pré-remplir avec l'IA' pour générer";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
+            }
+        }
+    }
+    
+    private async void PreremplirFormulaireButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedPatient == null)
+        {
+            MessageBox.Show("Veuillez d'abord sélectionner un patient.", "Information",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        
+        if (FormulaireTypeCombo.SelectedIndex <= 0)
+        {
+            MessageBox.Show("Veuillez sélectionner un type de formulaire.", "Information",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        
+        var selectedItem = FormulaireTypeCombo.SelectedItem as ComboBoxItem;
+        if (selectedItem?.Tag is not string formulaireType)
+            return;
+        
+        try
+        {
+            // Désactiver le bouton pendant la génération
+            PreremplirFormulaireButton.IsEnabled = false;
+            PreremplirFormulaireButton.Content = "⏳ Génération en cours...";
+            
+            StatusTextBlock.Text = $"⏳ Génération IA du formulaire {formulaireType} en cours...";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
+            
+            var metadata = _patientIndex.GetMetadata(_selectedPatient.Id);
+            if (metadata == null)
+            {
+                MessageBox.Show("Impossible de récupérer les métadonnées du patient.", "Erreur",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+            
+            // Générer toutes les sections avec l'IA
+            var sections = await _formulaireService.GenerateAllSections(metadata);
+            
+            if (sections == null || sections.Count == 0)
+            {
+                MessageBox.Show("Erreur lors de la génération des sections.", "Erreur",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+            
+            // Construire le document Markdown complet
+            var markdownContent = new StringBuilder();
+            markdownContent.AppendLine($"# Formulaire {formulaireType} - {metadata.Prenom} {metadata.Nom}");
+            markdownContent.AppendLine();
+            markdownContent.AppendLine($"**Date de génération :** {DateTime.Now:dd/MM/yyyy HH:mm}");
+            markdownContent.AppendLine();
+            markdownContent.AppendLine("---");
+            markdownContent.AppendLine();
+            
+            // Ajouter chaque section
+            if (sections.ContainsKey("pathologie"))
+            {
+                markdownContent.AppendLine("## 📋 PATHOLOGIE MOTIVANT LA DEMANDE");
+                markdownContent.AppendLine();
+                markdownContent.AppendLine(sections["pathologie"]);
+                markdownContent.AppendLine();
+            }
+            
+            if (sections.ContainsKey("histoire"))
+            {
+                markdownContent.AppendLine("## 📖 HISTOIRE DE LA PATHOLOGIE");
+                markdownContent.AppendLine();
+                markdownContent.AppendLine(sections["histoire"]);
+                markdownContent.AppendLine();
+            }
+            
+            if (sections.ContainsKey("clinique"))
+            {
+                markdownContent.AppendLine("## 🩺 DESCRIPTION CLINIQUE ACTUELLE");
+                markdownContent.AppendLine();
+                markdownContent.AppendLine(sections["clinique"]);
+                markdownContent.AppendLine();
+            }
+            
+            if (sections.ContainsKey("traitements"))
+            {
+                markdownContent.AppendLine("## 💊 TRAITEMENTS ET PRISES EN CHARGE");
+                markdownContent.AppendLine();
+                markdownContent.AppendLine(sections["traitements"]);
+                markdownContent.AppendLine();
+            }
+            
+            if (sections.ContainsKey("mobilite"))
+            {
+                markdownContent.AppendLine("## 🚶 RETENTISSEMENT FONCTIONNEL - MOBILITÉ");
+                markdownContent.AppendLine();
+                markdownContent.AppendLine(sections["mobilite"]);
+                markdownContent.AppendLine();
+            }
+            
+            if (sections.ContainsKey("communication"))
+            {
+                markdownContent.AppendLine("## 💬 RETENTISSEMENT FONCTIONNEL - COMMUNICATION");
+                markdownContent.AppendLine();
+                markdownContent.AppendLine(sections["communication"]);
+                markdownContent.AppendLine();
+            }
+            
+            if (sections.ContainsKey("cognition"))
+            {
+                markdownContent.AppendLine("## 🧠 RETENTISSEMENT FONCTIONNEL - COGNITION");
+                markdownContent.AppendLine();
+                markdownContent.AppendLine(sections["cognition"]);
+                markdownContent.AppendLine();
+            }
+            
+            if (sections.ContainsKey("autonomie"))
+            {
+                markdownContent.AppendLine("## 🛁 RETENTISSEMENT FONCTIONNEL - ENTRETIEN PERSONNEL");
+                markdownContent.AppendLine();
+                markdownContent.AppendLine(sections["autonomie"]);
+                markdownContent.AppendLine();
+            }
+            
+            if (sections.ContainsKey("vieQuotidienne"))
+            {
+                markdownContent.AppendLine("## 🏠 RETENTISSEMENT FONCTIONNEL - VIE QUOTIDIENNE");
+                markdownContent.AppendLine();
+                markdownContent.AppendLine(sections["vieQuotidienne"]);
+                markdownContent.AppendLine();
+            }
+            
+            if (sections.ContainsKey("socialScolaire"))
+            {
+                markdownContent.AppendLine("## 🏫 RETENTISSEMENT SUR VIE SOCIALE ET SCOLAIRE");
+                markdownContent.AppendLine();
+                markdownContent.AppendLine(sections["socialScolaire"]);
+                markdownContent.AppendLine();
+            }
+            
+            if (sections.ContainsKey("remarques"))
+            {
+                markdownContent.AppendLine("## 📝 REMARQUES OU OBSERVATIONS COMPLÉMENTAIRES");
+                markdownContent.AppendLine();
+                markdownContent.AppendLine(sections["remarques"]);
+                markdownContent.AppendLine();
+            }
+            
+            var finalMarkdown = markdownContent.ToString();
+            
+            // Sauvegarder le formulaire dans le dossier patient
+            var formulairesDir = Path.Combine(_selectedPatient.DirectoryPath, "formulaires");
+            if (!Directory.Exists(formulairesDir))
+            {
+                Directory.CreateDirectory(formulairesDir);
+            }
+            
+            var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+            var fileName = $"{formulaireType}_{timestamp}.md";
+            var filePath = Path.Combine(formulairesDir, fileName);
+            
+            File.WriteAllText(filePath, finalMarkdown, Encoding.UTF8);
+            
+            // Exporter en DOCX
+            var (exportSuccess, exportMessage, docxPath) = _letterService.ExportToDocx(
+                _selectedPatient.NomComplet,
+                finalMarkdown,
+                filePath
+            );
+            
+            if (exportSuccess && !string.IsNullOrEmpty(docxPath))
+            {
+                var result = MessageBox.Show(
+                    $"✅ Formulaire {formulaireType} généré avec succès !\n\n" +
+                    $"📄 Fichier : {fileName}\n" +
+                    $"📁 Emplacement : formulaires/\n\n" +
+                    $"Voulez-vous ouvrir le document maintenant ?",
+                    "Génération réussie",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Information
+                );
+                
+                if (result == MessageBoxResult.Yes && File.Exists(docxPath))
+                {
+                    var psi = new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = docxPath,
+                        UseShellExecute = true
+                    };
+                    System.Diagnostics.Process.Start(psi);
+                }
+                
+                StatusTextBlock.Text = $"✅ Formulaire {formulaireType} généré et exporté en DOCX";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+            }
+            else
+            {
+                MessageBox.Show(
+                    $"⚠️ Formulaire généré mais erreur lors de l'export DOCX :\n\n{exportMessage}",
+                    "Avertissement",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning
+                );
+                
+                StatusTextBlock.Text = $"⚠️ Formulaire généré mais erreur export DOCX";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                $"Erreur lors de la génération du formulaire :\n\n{ex.Message}",
+                "Erreur",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error
+            );
+            
+            StatusTextBlock.Text = $"❌ Erreur : {ex.Message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+        }
+        finally
+        {
+            // Réactiver le bouton
+            PreremplirFormulaireButton.IsEnabled = true;
+            PreremplirFormulaireButton.Content = "🤖 Pré-remplir avec l'IA";
+        }
+    }
+    
+    /// <summary>
+    /// Charge la liste des formulaires sauvegardés du patient
+    /// </summary>
+    private void LoadPatientFormulaires()
+    {
+        if (_selectedPatient == null)
+        {
+            FormulairesList.ItemsSource = null;
+            FormulairesCountLabel.Text = "0 formulaires";
+            return;
+        }
+        
+        try
+        {
+            var formulairesDir = Path.Combine(_selectedPatient.DirectoryPath, "formulaires");
+            
+            if (!Directory.Exists(formulairesDir))
+            {
+                FormulairesList.ItemsSource = null;
+                FormulairesCountLabel.Text = "0 formulaires";
+                return;
+            }
+            
+            // Récupérer tous les fichiers PDF et DOCX
+            var pdfFiles = Directory.GetFiles(formulairesDir, "*.pdf", SearchOption.TopDirectoryOnly);
+            var docxFiles = Directory.GetFiles(formulairesDir, "*.docx", SearchOption.TopDirectoryOnly);
+            
+            var formulaires = new List<object>();
+            
+            // Traiter les PDF
+            foreach (var pdfPath in pdfFiles)
+            {
+                var fileName = Path.GetFileName(pdfPath);
+                var fileInfo = new FileInfo(pdfPath);
+                
+                // Détecter le type (PAI ou MDPH)
+                string typeLabel;
+                if (fileName.StartsWith("PAI_", StringComparison.OrdinalIgnoreCase))
+                {
+                    typeLabel = "🏫 PAI";
+                }
+                else if (fileName.StartsWith("MDPH_", StringComparison.OrdinalIgnoreCase))
+                {
+                    typeLabel = "📋 MDPH";
+                }
+                else
+                {
+                    typeLabel = "📄 Autre";
+                }
+                
+                formulaires.Add(new
+                {
+                    TypeLabel = typeLabel,
+                    DateLabel = fileInfo.LastWriteTime.ToString("dd/MM/yyyy HH:mm"),
+                    FileName = fileName,
+                    FilePath = pdfPath,
+                    Date = fileInfo.LastWriteTime
+                });
+            }
+            
+            // Traiter les DOCX
+            foreach (var docxPath in docxFiles)
+            {
+                var fileName = Path.GetFileName(docxPath);
+                var fileInfo = new FileInfo(docxPath);
+                
+                // Détecter le type
+                string typeLabel;
+                if (fileName.StartsWith("PAI_", StringComparison.OrdinalIgnoreCase))
+                {
+                    typeLabel = "🏫 PAI";
+                }
+                else if (fileName.StartsWith("MDPH_", StringComparison.OrdinalIgnoreCase))
+                {
+                    typeLabel = "📋 MDPH";
+                }
+                else
+                {
+                    typeLabel = "📄 Autre";
+                }
+                
+                formulaires.Add(new
+                {
+                    TypeLabel = typeLabel,
+                    DateLabel = fileInfo.LastWriteTime.ToString("dd/MM/yyyy HH:mm"),
+                    FileName = fileName,
+                    FilePath = docxPath,
+                    Date = fileInfo.LastWriteTime
+                });
+            }
+            
+            // Trier par date décroissante
+            var sortedFormulaires = formulaires.OrderByDescending(f => 
+                f.GetType().GetProperty("Date")?.GetValue(f) as DateTime?
+            ).ToList();
+            
+            FormulairesList.ItemsSource = sortedFormulaires;
+            
+            // Mettre à jour le compteur
+            var count = sortedFormulaires.Count;
+            FormulairesCountLabel.Text = count == 0 ? "0 formulaires" :
+                                        count == 1 ? "1 formulaire" :
+                                        $"{count} formulaires";
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"❌ Erreur chargement formulaires: {ex.Message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+            FormulairesList.ItemsSource = null;
+            FormulairesCountLabel.Text = "0 formulaires";
+        }
+    }
+    
+    /// <summary>
+    /// Gestionnaire du double-clic sur un formulaire pour l'ouvrir
+    /// </summary>
+    private void FormulairesList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (FormulairesList.SelectedItem == null)
+            return;
+        
+        var item = FormulairesList.SelectedItem;
+        var filePathProp = item.GetType().GetProperty("FilePath");
+        
+        if (filePathProp != null)
+        {
+            var filePath = filePathProp.GetValue(item) as string;
+            
+            if (!string.IsNullOrEmpty(filePath) && File.Exists(filePath))
+            {
+                try
+                {
+                    var psi = new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = filePath,
+                        UseShellExecute = true
+                    };
+                    System.Diagnostics.Process.Start(psi);
+                    
+                    StatusTextBlock.Text = $"📄 Formulaire ouvert : {Path.GetFileName(filePath)}";
+                    StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Erreur ouverture : {ex.Message}", "Erreur", 
+                        MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+            else
+            {
+                MessageBox.Show("Fichier introuvable.", "Erreur", 
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+    }
+    
+    /// <summary>
+    /// Gestionnaire de sélection pour activer/désactiver le bouton Supprimer et afficher la synthèse
+    /// </summary>
+    private void FormulairesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        SupprimerFormulaireButton.IsEnabled = FormulairesList.SelectedItem != null;
+        
+        if (FormulairesList.SelectedItem == null || _selectedPatient == null)
+        {
+            return;
+        }
+        
+        var item = FormulairesList.SelectedItem;
+        var filePathProp = item.GetType().GetProperty("FilePath");
+        
+        if (filePathProp != null)
+        {
+            var filePath = filePathProp.GetValue(item) as string;
+            
+            if (!string.IsNullOrEmpty(filePath))
+            {
+                // Chercher le fichier .json correspondant
+                var jsonPath = Path.ChangeExtension(filePath, ".json");
+                
+                if (File.Exists(jsonPath))
+                {
+                    try
+                    {
+                        // Charger et désérialiser le JSON
+                        var jsonContent = File.ReadAllText(jsonPath);
+                        var synthesis = System.Text.Json.JsonSerializer.Deserialize<PAISynthesis>(jsonContent);
+                        
+                        if (synthesis != null)
+                        {
+                            // Construire la synthèse formatée avec emojis et formatage
+                            var synthesisText = $"📋 SYNTHÈSE PAI\n\n" +
+                                              $"📄 Fichier : {Path.GetFileName(filePath)}\n" +
+                                              $"📅 Date de création : {synthesis.DateCreation:dd/MM/yyyy HH:mm}\n" +
+                                              $"👤 Patient : {synthesis.Patient}\n\n" +
+                                              $"🎯 Motif du PAI :\n\n" +
+                                              $"{synthesis.Motif}\n\n" +
+                                              $"━━━━━━━━━━━━━━━━━━━━━━━━━\n\n" +
+                                              $"💡 Note : Double-cliquez sur le formulaire dans la liste pour l'ouvrir dans votre lecteur PDF.";
+                            
+                            // Afficher dans le TextBlock d'aperçu
+                            if (FormulaireSynthesisPreview != null)
+                            {
+                                FormulaireSynthesisPreview.Text = synthesisText;
+                                FormulaireSynthesisPreview.Foreground = new SolidColorBrush(Colors.Black);
+                                FormulaireSynthesisPreview.FontWeight = FontWeights.Normal;
+                                
+                                StatusTextBlock.Text = $"✓ Synthèse PAI affichée - Motif : {synthesis.Motif}";
+                                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        StatusTextBlock.Text = $"⚠️ Erreur lecture synthèse : {ex.Message}";
+                        StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+                    }
+                }
+                else
+                {
+                    // Pas de synthèse disponible
+                    StatusTextBlock.Text = "⚠️ Aucune synthèse disponible pour ce formulaire";
+                    StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+                }
+            }
+        }
+    }
+    
+    /// <summary>
+    /// Supprime un formulaire sélectionné
+    /// </summary>
+    private void SupprimerFormulaireButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (FormulairesList.SelectedItem == null)
+        {
+            MessageBox.Show("Veuillez sélectionner un formulaire à supprimer.", "Information",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        
+        var item = FormulairesList.SelectedItem;
+        var filePathProp = item.GetType().GetProperty("FilePath");
+        var fileNameProp = item.GetType().GetProperty("FileName");
+        
+        if (filePathProp != null && fileNameProp != null)
+        {
+            var filePath = filePathProp.GetValue(item) as string;
+            var fileName = fileNameProp.GetValue(item) as string;
+            
+            if (string.IsNullOrEmpty(filePath))
+                return;
+            
+            var result = MessageBox.Show(
+                $"Êtes-vous sûr de vouloir supprimer ce formulaire ?\n\n{fileName}",
+                "Confirmer la suppression",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning
+            );
+            
+            if (result == MessageBoxResult.Yes)
+            {
+                try
+                {
+                    // Supprimer le fichier
+                    if (File.Exists(filePath))
+                    {
+                        File.Delete(filePath);
+                    }
+                    
+                    // Si c'est un PDF, chercher le .md correspondant et le supprimer aussi
+                    if (filePath.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var mdPath = Path.ChangeExtension(filePath, ".md");
+                        if (File.Exists(mdPath))
+                        {
+                            File.Delete(mdPath);
+                        }
+                    }
+                    
+                    // Si c'est un DOCX, chercher le .md correspondant et le supprimer aussi
+                    if (filePath.EndsWith(".docx", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var mdPath = Path.ChangeExtension(filePath, ".md");
+                        if (File.Exists(mdPath))
+                        {
+                            File.Delete(mdPath);
+                        }
+                    }
+                    
+                    StatusTextBlock.Text = "✅ Formulaire supprimé";
+                    StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+                    
+                    // Recharger la liste
+                    LoadPatientFormulaires();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Erreur suppression : {ex.Message}", "Erreur", 
+                        MessageBoxButton.OK, MessageBoxImage.Error);
+                    
+                    StatusTextBlock.Text = $"❌ Erreur : {ex.Message}";
+                    StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+                }
+            }
+        }
+    }
+    
+    private void OuvrirModelePAIButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedPatient == null)
+        {
+            MessageBox.Show(
+                "Veuillez d'abord sélectionner un patient.",
+                "Aucun patient sélectionné",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning
+            );
+            return;
+        }
+        
+        try
+        {
+            // Construire le chemin vers le PDF modèle
+            var appDirectory = AppDomain.CurrentDomain.BaseDirectory;
+            var paiModelPath = Path.Combine(appDirectory, "Assets", "Formulaires", "Dossier PAI.pdf");
+            
+            // Vérifier que le fichier modèle existe
+            if (!File.Exists(paiModelPath))
+            {
+                MessageBox.Show(
+                    $"Le modèle PAI est introuvable :\n\n{paiModelPath}\n\n" +
+                    "Veuillez vérifier que le fichier existe dans le dossier Assets/Formulaires/",
+                    "Fichier introuvable",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+                
+                StatusTextBlock.Text = "❌ Modèle PAI introuvable";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+                return;
+            }
+            
+            // Créer le dossier formulaires dans le dossier du patient
+            var formulairesDir = Path.Combine(_selectedPatient.DirectoryPath, "formulaires");
+            if (!Directory.Exists(formulairesDir))
+            {
+                Directory.CreateDirectory(formulairesDir);
+            }
+            
+            // Générer le nom du fichier avec timestamp
+            var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+            var paiFileName = $"PAI_{_selectedPatient.Prenom}_{_selectedPatient.Nom}_{timestamp}.pdf";
+            var paiDestPath = Path.Combine(formulairesDir, paiFileName);
+            
+            // Copier le modèle vers le dossier du patient
+            File.Copy(paiModelPath, paiDestPath, overwrite: false);
+            
+            // Ouvrir le PDF copié avec le lecteur par défaut
+            var psi = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = paiDestPath,
+                UseShellExecute = true
+            };
+            System.Diagnostics.Process.Start(psi);
+            
+            // NOUVEAU : Ouvrir le dialogue pour renseigner le motif du PAI
+            var motifDialog = new PAIMotifDialog();
+            motifDialog.Owner = this;
+            
+            if (motifDialog.ShowDialog() == true && !string.IsNullOrEmpty(motifDialog.Motif))
+            {
+                // Créer et sauvegarder la synthèse en JSON
+                var synthesis = new PAISynthesis
+                {
+                    Type = "PAI",
+                    DateCreation = DateTime.Now,
+                    Patient = _selectedPatient.NomComplet,
+                    Motif = motifDialog.Motif,
+                    FileName = paiFileName
+                };
+                
+                // Sauvegarder le JSON à côté du PDF
+                var jsonPath = Path.ChangeExtension(paiDestPath, ".json");
+                var jsonContent = System.Text.Json.JsonSerializer.Serialize(synthesis, new System.Text.Json.JsonSerializerOptions
+                {
+                    WriteIndented = true
+                });
+                File.WriteAllText(jsonPath, jsonContent, Encoding.UTF8);
+                
+                StatusTextBlock.Text = $"✅ PAI créé avec motif : {motifDialog.Motif}";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+            }
+            else
+            {
+                // L'utilisateur a annulé ou n'a pas renseigné de motif
+                StatusTextBlock.Text = $"⚠️ PAI créé sans motif enregistré";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+            }
+            
+            // Rafraîchir la liste des formulaires
+            LoadPatientFormulaires();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                $"Erreur lors de la création du formulaire PAI :\n\n{ex.Message}",
+                "Erreur",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error
+            );
+            
+            StatusTextBlock.Text = $"❌ Erreur : {ex.Message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+        }
+    }
+    
     private void OpenDropWindowButton_Click(object sender, RoutedEventArgs e)
     {
         if (_selectedPatient == null)
@@ -4373,6 +5111,619 @@ patient: {_selectedPatient.NomComplet}
     }
     
     #endregion
+    
+    // ===== ORDONNANCES IDE =====
+    
+    /// <summary>
+    /// Charge la liste des ordonnances du patient
+    /// </summary>
+    private void LoadPatientOrdonnances()
+    {
+        if (_selectedPatient == null)
+        {
+            OrdonnancesList.ItemsSource = null;
+            OrdonnancesCountLabel.Text = "0 ordonnances";
+            return;
+        }
+        
+        try
+        {
+            var ordonnances = _ordonnanceService.GetOrdonnances(_selectedPatient.NomComplet);
+            
+            OrdonnancesList.ItemsSource = ordonnances;
+            
+            var count = ordonnances.Count;
+            OrdonnancesCountLabel.Text = count == 0 ? "0 ordonnances" :
+                                        count == 1 ? "1 ordonnance" :
+                                        $"{count} ordonnances";
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"❌ Erreur chargement ordonnances: {ex.Message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+            OrdonnancesList.ItemsSource = null;
+            OrdonnancesCountLabel.Text = "0 ordonnances";
+        }
+    }
+    
+    /// <summary>
+    /// Ouvre le dialogue pour créer une ordonnance IDE
+    /// </summary>
+    private void IDEOrdonnanceButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedPatient == null)
+        {
+            MessageBox.Show("Veuillez d'abord sélectionner un patient.", "Information",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        
+        try
+        {
+            var metadata = _patientIndex.GetMetadata(_selectedPatient.Id);
+            
+            var dateNaissance = metadata?.DobFormatted ?? "";
+            
+            var dialog = new OrdonnanceIDEDialog(
+                _selectedPatient.Nom,
+                _selectedPatient.Prenom,
+                dateNaissance
+            );
+            dialog.Owner = this;
+            
+            if (dialog.ShowDialog() == true && dialog.Result != null)
+            {
+                StatusTextBlock.Text = "⏳ Génération de l'ordonnance IDE...";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
+                
+                // Sauvegarder et exporter
+                var (success, message, mdPath, docxPath) = _ordonnanceService.SaveOrdonnanceIDE(
+                    _selectedPatient.NomComplet,
+                    dialog.Result
+                );
+                
+                if (success)
+                {
+                    // Recharger la liste
+                    LoadPatientOrdonnances();
+                    
+                    // Afficher preview
+                    if (!string.IsNullOrEmpty(mdPath) && File.Exists(mdPath))
+                    {
+                        try
+                        {
+                            var markdown = File.ReadAllText(mdPath);
+                            OrdonnancePreviewText.Document = MarkdownFlowDocumentConverter.MarkdownToFlowDocument(markdown);
+                            
+                            // Afficher bouton Ouvrir
+                            ImprimerOrdonnanceButton.Visibility = Visibility.Visible;
+                            ImprimerOrdonnanceButton.Tag = docxPath;
+                        }
+                        catch
+                        {
+                            OrdonnancePreviewText.Document = new FlowDocument();
+                        }
+                    }
+                    
+                    StatusTextBlock.Text = message;
+                    StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+                    
+                    // Proposer d'ouvrir le document
+                    if (!string.IsNullOrEmpty(docxPath) && File.Exists(docxPath))
+                    {
+                        var result = MessageBox.Show(
+                            "Ordonnance IDE générée avec succès !\n\nVoulez-vous ouvrir le document maintenant ?",
+                            "Génération réussie",
+                            MessageBoxButton.YesNo,
+                            MessageBoxImage.Information
+                        );
+                        
+                        if (result == MessageBoxResult.Yes)
+                        {
+                            var psi = new System.Diagnostics.ProcessStartInfo
+                            {
+                                FileName = docxPath,
+                                UseShellExecute = true
+                            };
+                            System.Diagnostics.Process.Start(psi);
+                        }
+                    }
+                }
+                else
+                {
+                    MessageBox.Show(message, "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+                    StatusTextBlock.Text = "❌ Erreur génération ordonnance";
+                    StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Erreur : {ex.Message}", "Erreur",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            StatusTextBlock.Text = $"❌ Erreur: {ex.Message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+        }
+    }
+    
+    /// <summary>
+    /// Gère la sélection d'une ordonnance dans la liste
+    /// </summary>
+    private void OrdonnancesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        SupprimerOrdonnanceButton.IsEnabled = OrdonnancesList.SelectedItem != null;
+        
+        if (OrdonnancesList.SelectedItem == null)
+        {
+            ImprimerOrdonnanceButton.Visibility = Visibility.Collapsed;
+            OrdonnancePreviewText.Document = new FlowDocument();
+            return;
+        }
+        
+        // Le tuple est : (DateTime date, string type, string preview, string mdPath, string? docxPath)
+        // Utiliser un cast dynamique pour accéder aux éléments du tuple
+        try
+        {
+            dynamic itemDynamic = OrdonnancesList.SelectedItem;
+            var filePath = (string)itemDynamic.Item4;  // mdPath
+            var docxPath = itemDynamic.Item5 as string;  // docxPath (peut être null)
+            
+            if (!string.IsNullOrEmpty(filePath) && File.Exists(filePath))
+            {
+                var extension = Path.GetExtension(filePath).ToLower();
+                
+                if (extension == ".md")
+                {
+                    // Cas normal : fichier .md
+                    var markdown = File.ReadAllText(filePath);
+                    OrdonnancePreviewText.Document = MarkdownFlowDocumentConverter.MarkdownToFlowDocument(markdown);
+                }
+                else if (extension == ".docx")
+                {
+                    // Cas orphelin : fichier .docx uniquement
+                    var doc = new FlowDocument();
+                    var para = new Paragraph(new Run("📄 Ordonnance IDE (fichier DOCX uniquement)\n\n" +
+                        "Cette ordonnance n'a pas de version Markdown.\n" +
+                        "Double-cliquez pour ouvrir le document."))
+                    {
+                        FontSize = 14,
+                        Foreground = new SolidColorBrush(Color.FromRgb(52, 73, 94))
+                    };
+                    doc.Blocks.Add(para);
+                    OrdonnancePreviewText.Document = doc;
+                    
+                    // Pour les orphelins, docxPath est le même que filePath
+                    docxPath = filePath;
+                }
+                
+                // Afficher bouton Ouvrir si DOCX existe
+                if (!string.IsNullOrEmpty(docxPath) && File.Exists(docxPath))
+                {
+                    ImprimerOrdonnanceButton.Visibility = Visibility.Visible;
+                    ImprimerOrdonnanceButton.Tag = docxPath;
+                }
+                else
+                {
+                    ImprimerOrdonnanceButton.Visibility = Visibility.Collapsed;
+                }
+            }
+            else
+            {
+                OrdonnancePreviewText.Document = new FlowDocument();
+                ImprimerOrdonnanceButton.Visibility = Visibility.Collapsed;
+            }
+        }
+        catch (Exception ex)
+        {
+            var errorDoc = new FlowDocument();
+            var errorPara = new Paragraph(new Run($"❌ Erreur lors de l'affichage :\n{ex.Message}"))
+            {
+                Foreground = new SolidColorBrush(Colors.Red)
+            };
+            errorDoc.Blocks.Add(errorPara);
+            OrdonnancePreviewText.Document = errorDoc;
+            ImprimerOrdonnanceButton.Visibility = Visibility.Collapsed;
+        }
+    }
+    
+    /// <summary>
+    /// Double-clic pour ouvrir l'ordonnance dans le programme par défaut
+    /// </summary>
+    private void OrdonnancesList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (OrdonnancesList.SelectedItem == null)
+            return;
+        
+        // Le tuple est : (DateTime date, string type, string preview, string mdPath, string? docxPath)
+        // Utiliser un cast dynamique pour accéder aux éléments du tuple
+        try
+        {
+            dynamic itemDynamic = OrdonnancesList.SelectedItem;
+            var docxPath = itemDynamic.Item5 as string;  // docxPath
+            
+            if (!string.IsNullOrEmpty(docxPath) && File.Exists(docxPath))
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = docxPath,
+                    UseShellExecute = true
+                };
+                System.Diagnostics.Process.Start(psi);
+                
+                StatusTextBlock.Text = "📄 Ordonnance ouverte";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+            }
+            else
+            {
+                MessageBox.Show("Fichier DOCX introuvable.", "Erreur",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Erreur lors de l'ouverture : {ex.Message}", "Erreur",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+    
+    /// <summary>
+    /// Supprime une ordonnance sélectionnée
+    /// </summary>
+    private void SupprimerOrdonnanceButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (OrdonnancesList.SelectedItem == null)
+        {
+            MessageBox.Show("Veuillez sélectionner une ordonnance à supprimer.", "Information",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        // Le tuple est : (DateTime date, string type, string preview, string mdPath, string? docxPath)
+        // Utiliser un cast dynamique pour accéder aux éléments du tuple
+        string mdPath;
+        try
+        {
+            dynamic itemDynamic = OrdonnancesList.SelectedItem;
+            mdPath = (string)itemDynamic.Item4;  // mdPath
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Erreur : impossible de récupérer le chemin du fichier.\n\n{ex.Message}", "Erreur",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+
+        if (string.IsNullOrEmpty(mdPath))
+        {
+            MessageBox.Show("Erreur : chemin de fichier invalide.", "Erreur",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+
+        var result = MessageBox.Show(
+            $"Êtes-vous sûr de vouloir supprimer cette ordonnance ?\n\n{Path.GetFileName(mdPath)}",
+            "Confirmer la suppression",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning
+        );
+
+        if (result == MessageBoxResult.Yes)
+        {
+            try
+            {
+                var (success, message) = _ordonnanceService.DeleteOrdonnance(mdPath);
+
+                if (success)
+                {
+                    // Recharger la liste
+                    LoadPatientOrdonnances();
+
+                    // Reset preview
+                    OrdonnancePreviewText.Document = new FlowDocument();
+                    ImprimerOrdonnanceButton.Visibility = Visibility.Collapsed;
+
+                    MessageBox.Show(message, "Succès", MessageBoxButton.OK, MessageBoxImage.Information);
+                    StatusTextBlock.Text = message;
+                    StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+                }
+                else
+                {
+                    MessageBox.Show(message, "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+                    StatusTextBlock.Text = $"❌ {message}";
+                    StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Erreur inattendue lors de la suppression :\n\n{ex.Message}", 
+                    "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+                StatusTextBlock.Text = $"❌ Erreur: {ex.Message}";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+            }
+        }
+    }
+    
+    /// <summary>
+    /// Ouvre le document DOCX de l'ordonnance
+    /// </summary>
+    private void ImprimerOrdonnanceButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button && button.Tag is string docxPath && File.Exists(docxPath))
+        {
+            try
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = docxPath,
+                    UseShellExecute = true
+                };
+                System.Diagnostics.Process.Start(psi);
+                
+                StatusTextBlock.Text = "📄 Ordonnance ouverte";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Erreur ouverture : {ex.Message}", "Erreur",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+    }
+    
+    // ===== SYNTHÈSE PATIENT =====
+    
+    /// <summary>
+    /// Charge la synthèse du patient si elle existe
+    /// </summary>
+    private void LoadPatientSynthesis()
+    {
+        if (_selectedPatient == null)
+        {
+            SynthesisPreviewText.Document = new FlowDocument();
+            LastSynthesisUpdateLabel.Text = "📅 Dernière mise à jour : Jamais";
+            GenerateSynthesisButton.IsEnabled = false;
+            return;
+        }
+        
+        // Activer le bouton (un patient est sélectionné)
+        GenerateSynthesisButton.IsEnabled = true;
+        
+        try
+        {
+            // Vérifier si une synthèse existe
+            var synthesisPath = Path.Combine(_selectedPatient.DirectoryPath, "synthese.md");
+            
+            if (File.Exists(synthesisPath))
+            {
+                // Charger et afficher la synthèse
+                var synthesisContent = File.ReadAllText(synthesisPath);
+                
+                // Convertir Markdown en FlowDocument
+                try
+                {
+                    SynthesisPreviewText.Document = MarkdownFlowDocumentConverter.MarkdownToFlowDocument(synthesisContent);
+                }
+                catch
+                {
+                    // En cas d'erreur, afficher en texte brut
+                    var doc = new FlowDocument();
+                    doc.Blocks.Add(new Paragraph(new Run(synthesisContent)));
+                    SynthesisPreviewText.Document = doc;
+                }
+                
+                // Afficher la date de dernière modification
+                var fileInfo = new FileInfo(synthesisPath);
+                LastSynthesisUpdateLabel.Text = $"📅 Dernière mise à jour : {fileInfo.LastWriteTime:dd/MM/yyyy HH:mm}";
+            }
+            else
+            {
+                // Pas de synthèse → Message par défaut
+                var doc = new FlowDocument();
+                var para = new Paragraph(new Run("Aucune synthèse disponible pour ce patient.\n\nCliquez sur 'Générer/Actualiser Synthèse' pour créer une synthèse globale."))
+                {
+                    Foreground = new SolidColorBrush(Color.FromRgb(149, 165, 166)),
+                    FontSize = 13
+                };
+                doc.Blocks.Add(para);
+                SynthesisPreviewText.Document = doc;
+                
+                LastSynthesisUpdateLabel.Text = "📅 Dernière mise à jour : Jamais";
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[LoadPatientSynthesis] Erreur: {ex.Message}");
+            SynthesisPreviewText.Document = new FlowDocument();
+            LastSynthesisUpdateLabel.Text = "📅 Dernière mise à jour : Erreur";
+        }
+    }
+    
+    /// <summary>
+    /// Génère ou actualise la synthèse du patient avec logique smart (incrémentale)
+    /// </summary>
+    private async void GenerateSynthesisButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedPatient == null)
+        {
+            MessageBox.Show("Veuillez d'abord sélectionner un patient.", "Information",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        
+        try
+        {
+            // Désactiver le bouton pendant la génération
+            GenerateSynthesisButton.IsEnabled = false;
+            GenerateSynthesisButton.Content = "⏳ Analyse en cours...";
+            
+            StatusTextBlock.Text = "⏳ Analyse du dossier patient...";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
+            
+            // ÉTAPE 1 : Vérifier si une mise à jour est nécessaire
+            var (needsUpdate, newItems, lastSynthesisDate) = _synthesisService.CheckForUpdates(_selectedPatient.DirectoryPath);
+            
+            if (!needsUpdate)
+            {
+                // Synthèse déjà à jour
+                MessageBox.Show(
+                    "✅ La synthèse est déjà à jour !\n\n" +
+                    $"Dernière mise à jour : {lastSynthesisDate:dd/MM/yyyy HH:mm}\n\n" +
+                    "Aucun nouveau contenu détecté depuis la dernière génération.",
+                    "Synthèse à jour",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information
+                );
+                
+                StatusTextBlock.Text = "✓ Synthèse déjà à jour";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+                return;
+            }
+            
+            // Message de chargement
+            var loadingDoc = new FlowDocument();
+            var loadingPara = new Paragraph(new Run(
+                lastSynthesisDate == null
+                    ? "⏳ Génération de la synthèse complète du patient...\n\nCela peut prendre quelques instants."
+                    : $"⏳ Mise à jour incrémentale de la synthèse...\n\n{newItems.Count} nouveau(x) élément(s) détecté(s).\n\nCela peut prendre quelques instants."
+            ))
+            {
+                Foreground = new SolidColorBrush(Color.FromRgb(52, 152, 219)),
+                FontSize = 13
+            };
+            loadingDoc.Blocks.Add(loadingPara);
+            SynthesisPreviewText.Document = loadingDoc;
+            
+            string synthesisMarkdown;
+            bool success;
+            string? error;
+            
+            if (lastSynthesisDate == null)
+            {
+                // GÉNÉRATION COMPLÈTE (première fois)
+                GenerateSynthesisButton.Content = "⏳ Génération complète...";
+                StatusTextBlock.Text = "⏳ Génération complète de la synthèse...";
+                
+                (success, synthesisMarkdown, error) = await _synthesisService.GenerateCompleteSynthesisAsync(
+                    _selectedPatient.NomComplet,
+                    _selectedPatient.DirectoryPath
+                );
+            }
+            else
+            {
+                // MISE À JOUR INCRÉMENTALE
+                GenerateSynthesisButton.Content = "⏳ Mise à jour incrémentale...";
+                StatusTextBlock.Text = $"⏳ Mise à jour incrémentale ({newItems.Count} nouveaux éléments)...";
+                
+                // Charger la synthèse existante
+                var synthesisPath = Path.Combine(_selectedPatient.DirectoryPath, "synthese.md");
+                var existingSynthesis = File.Exists(synthesisPath) ? File.ReadAllText(synthesisPath) : "";
+                
+                (success, synthesisMarkdown, error) = await _synthesisService.UpdateSynthesisIncrementallyAsync(
+                    _selectedPatient.NomComplet,
+                    _selectedPatient.DirectoryPath,
+                    existingSynthesis,
+                    newItems
+                );
+            }
+            
+            if (success && !string.IsNullOrEmpty(synthesisMarkdown))
+            {
+                // Sauvegarder la synthèse
+                var (saveSuccess, saveMessage) = _synthesisService.SaveSynthesis(
+                    _selectedPatient.DirectoryPath,
+                    synthesisMarkdown
+                );
+                
+                if (saveSuccess)
+                {
+                    // Afficher la synthèse
+                    try
+                    {
+                        // Nettoyer le YAML avant affichage
+                        var cleanedSynthesis = synthesisMarkdown;
+                        if (synthesisMarkdown.TrimStart().StartsWith("---"))
+                        {
+                            var lines = synthesisMarkdown.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
+                            var yamlEndIndex = 0;
+                            bool inYaml = false;
+                            
+                            for (int i = 0; i < lines.Length; i++)
+                            {
+                                if (i == 0 && lines[i].Trim() == "---")
+                                {
+                                    inYaml = true;
+                                    continue;
+                                }
+                                if (inYaml && lines[i].Trim() == "---")
+                                {
+                                    yamlEndIndex = i + 1;
+                                    break;
+                                }
+                            }
+                            
+                            if (yamlEndIndex > 0 && yamlEndIndex < lines.Length)
+                            {
+                                cleanedSynthesis = string.Join("\n", lines.Skip(yamlEndIndex)).TrimStart();
+                            }
+                        }
+                        
+                        SynthesisPreviewText.Document = MarkdownFlowDocumentConverter.MarkdownToFlowDocument(cleanedSynthesis);
+                    }
+                    catch
+                    {
+                        var doc = new FlowDocument();
+                        doc.Blocks.Add(new Paragraph(new Run(synthesisMarkdown)));
+                        SynthesisPreviewText.Document = doc;
+                    }
+                    
+                    // Mettre à jour le label
+                    LastSynthesisUpdateLabel.Text = $"📅 Dernière mise à jour : {DateTime.Now:dd/MM/yyyy HH:mm}";
+                    
+                    // Message de succès
+                    var successMessage = lastSynthesisDate == null
+                        ? "✅ Synthèse complète générée avec succès !"
+                        : $"✅ Synthèse mise à jour avec succès !\n\n{newItems.Count} nouveau(x) élément(s) intégré(s).";
+                    
+                    MessageBox.Show(successMessage, "Succès", MessageBoxButton.OK, MessageBoxImage.Information);
+                    
+                    StatusTextBlock.Text = lastSynthesisDate == null 
+                        ? "✅ Synthèse complète générée"
+                        : $"✅ Synthèse mise à jour ({newItems.Count} éléments)";
+                    StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+                }
+                else
+                {
+                    MessageBox.Show($"Erreur lors de la sauvegarde :\n\n{saveMessage}", 
+                        "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+                    
+                    StatusTextBlock.Text = "❌ Erreur sauvegarde";
+                    StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+                }
+            }
+            else
+            {
+                MessageBox.Show($"Erreur lors de la génération :\n\n{error}", 
+                    "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+                
+                StatusTextBlock.Text = $"❌ {error}";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Erreur lors de la génération de la synthèse :\n\n{ex.Message}", 
+                "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+            
+            StatusTextBlock.Text = $"❌ Erreur: {ex.Message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+        }
+        finally
+        {
+            // Réactiver le bouton
+            GenerateSynthesisButton.IsEnabled = true;
+            GenerateSynthesisButton.Content = "🔄 Générer/Actualiser Synthèse";
+        }
+    }
     
 }
 

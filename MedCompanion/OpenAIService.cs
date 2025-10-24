@@ -247,5 +247,81 @@ QUESTION
                 return (false, $"Erreur inattendue: {ex.Message}");
             }
         }
+
+        /// <summary>
+        /// Génère du texte à partir d'un prompt personnalisé (pour synthèses, etc.)
+        /// </summary>
+        public async Task<(bool success, string result, string? error)> GenerateTextAsync(string prompt, int maxTokens = 3000)
+        {
+            if (!IsApiKeyConfigured())
+            {
+                return (false, "", "Clé API OpenAI non configurée. Définissez la variable d'environnement OPENAI_API_KEY.");
+            }
+
+            if (string.IsNullOrWhiteSpace(prompt))
+            {
+                return (false, "", "Le prompt est requis.");
+            }
+
+            try
+            {
+                var requestBody = new
+                {
+                    model = MODEL,
+                    messages = new[]
+                    {
+                        new { role = "system", content = "Tu es un assistant IA médical professionnel et précis." },
+                        new { role = "user", content = prompt }
+                    },
+                    temperature = 0.3,
+                    max_tokens = maxTokens
+                };
+
+                var json = JsonSerializer.Serialize(requestBody);
+                var content = new StringContent(json, Encoding.UTF8, "application/json");
+
+                var response = await _httpClient.PostAsync(ENDPOINT, content);
+                var responseBody = await response.Content.ReadAsStringAsync();
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    var errorMsg = response.StatusCode switch
+                    {
+                        System.Net.HttpStatusCode.Unauthorized => "Erreur 401: Clé API invalide.",
+                        System.Net.HttpStatusCode.TooManyRequests => "Erreur 429: Trop de requêtes. Veuillez réessayer plus tard.",
+                        System.Net.HttpStatusCode.InternalServerError => "Erreur 500: Erreur serveur OpenAI.",
+                        _ => $"Erreur {(int)response.StatusCode}: {response.ReasonPhrase}"
+                    };
+                    return (false, "", errorMsg);
+                }
+
+                using var document = JsonDocument.Parse(responseBody);
+                var root = document.RootElement;
+                
+                if (root.TryGetProperty("choices", out var choices) && choices.GetArrayLength() > 0)
+                {
+                    var messageContent = choices[0]
+                        .GetProperty("message")
+                        .GetProperty("content")
+                        .GetString();
+                    
+                    return (true, messageContent ?? "", null);
+                }
+
+                return (false, "", "Format de réponse inattendu.");
+            }
+            catch (HttpRequestException ex)
+            {
+                return (false, "", $"Erreur réseau: {ex.Message}");
+            }
+            catch (JsonException ex)
+            {
+                return (false, "", $"Erreur de traitement de la réponse: {ex.Message}");
+            }
+            catch (Exception ex)
+            {
+                return (false, "", $"Erreur inattendue: {ex.Message}");
+            }
+        }
     }
 }
