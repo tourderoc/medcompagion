@@ -590,9 +590,11 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         }
     }
     
+    // OBSOLETE: Remplacé par PatientSearchViewModel.OnSearchTextChanged via binding XAML
+    // Cette méthode n'est plus appelée car SearchBox.Text est bindé au ViewModel
     private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
     {
-        // Nettoyage agressif du texte : supprimer tous les caractères de contrôle, 
+        // Nettoyage agressif du texte : supprimer tous les caractères de contrôle,
         // espaces insécables, zero-width spaces, et remplacer espaces multiples par un seul
         var rawText = SearchBox.Text ?? "";
         var query = System.Text.RegularExpressions.Regex.Replace(rawText, @"[\s\u00A0\u200B\u200C\u200D\uFEFF]+", " ").Trim();
@@ -706,6 +708,8 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         }
     }
 
+    // OBSOLETE: Remplacé par PatientSearchViewModel.SelectedSuggestionIndex via binding XAML
+    // Cette méthode n'est plus nécessaire car la sélection est gérée par le ViewModel
     private void SuggestList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (SuggestList.SelectedItem != null)
@@ -732,6 +736,8 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         }
     }
 
+    // OBSOLETE: Remplacé par PatientSearchViewModel.ValidateCommand via binding Command XAML
+    // Cette méthode n'est plus appelée car ValidateBtn utilise Command binding
     private void ValidateBtn_Click(object sender, RoutedEventArgs e)
     {
         if (SuggestList.SelectedItem != null)
