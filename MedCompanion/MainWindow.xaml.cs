@@ -1279,7 +1279,7 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
             // Clear search et fermer popup
             SearchBox.Text = "";
             SearchPlaceholder.Visibility = Visibility.Visible;
-            ValidateBtn.IsEnabled = false;
+            // ValidateBtn.IsEnabled géré automatiquement par Command binding
             SuggestPopup.IsOpen = false;
             
             // Placer le focus sur la zone de note brute pour commencer à travailler
