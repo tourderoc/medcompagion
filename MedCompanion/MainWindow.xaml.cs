@@ -211,15 +211,15 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
 
     private void WireSearchEvents()
     {
-        SearchBox.TextChanged += SearchBox_TextChanged;
-        SearchBox.KeyDown += SearchBox_KeyDown;
+        // OBSOLETE: SearchBox.TextChanged - Remplacé par binding MVVM sur SearchText
+        // OBSOLETE: SearchBox.KeyDown - Remplacé par InputBindings XAML (↑↓ Entrée Escape)
         SearchBox.GotFocus += SearchBox_GotFocus;
         SearchBox.LostFocus += SearchBox_LostFocus;
         
         // Intercepter le collage pour forcer le texte brut uniquement
         DataObject.AddPastingHandler(SearchBox, OnSearchBoxPaste);
         
-        SuggestList.SelectionChanged += SuggestList_SelectionChanged;
+        // OBSOLETE: SuggestList.SelectionChanged - Remplacé par binding MVVM sur SelectedSuggestionIndex
         SuggestList.MouseDoubleClick += SuggestList_MouseDoubleClick;
         SuggestList.KeyDown += SuggestList_KeyDown;
         
