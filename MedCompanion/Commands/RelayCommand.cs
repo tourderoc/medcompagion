@@ -1,4 +1,5 @@
 using System;
+using System.Windows;
 using System.Windows.Input;
 
 namespace MedCompanion.Commands;
@@ -59,10 +60,14 @@ public class RelayCommand : ICommand
     }
 
     /// <summary>
-    /// Force la réévaluation de CanExecute
+    /// Force la réévaluation de CanExecute sur le thread UI
     /// </summary>
     public void RaiseCanExecuteChanged()
     {
-        CommandManager.InvalidateRequerySuggested();
+        // Force la réévaluation sur le thread UI pour éviter les problèmes de synchronisation
+        Application.Current?.Dispatcher.InvokeAsync(() =>
+        {
+            CommandManager.InvalidateRequerySuggested();
+        });
     }
 }
