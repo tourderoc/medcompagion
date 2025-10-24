@@ -135,7 +135,7 @@ public class PatientSearchViewModel : ViewModelBase
 
         ValidateCommand = new RelayCommand(
             execute: () => ValidateSelection(),
-            canExecute: () => Suggestions.Count > 0 && SelectedSuggestionIndex >= 0
+            canExecute: () => Suggestions.Count > 0 || ShowCreateOption
         );
 
         CreatePatientCommand = new RelayCommand(
@@ -162,8 +162,13 @@ public class PatientSearchViewModel : ViewModelBase
     /// </summary>
     private void OnSearchTextChanged()
     {
+        // Nettoyage agressif du texte : supprimer caractères invisibles, espaces insécables, etc.
+        var cleanedText = string.IsNullOrWhiteSpace(SearchText) 
+            ? string.Empty 
+            : System.Text.RegularExpressions.Regex.Replace(SearchText, @"[\s\u00A0\u200B\u200C\u200D\uFEFF]+", " ").Trim();
+
         // Moins de 3 caractères → Fermer le popup
-        if (string.IsNullOrWhiteSpace(SearchText) || SearchText.Length < 3)
+        if (string.IsNullOrWhiteSpace(cleanedText) || cleanedText.Length < 3)
         {
             IsPopupOpen = false;
             Suggestions.Clear();
@@ -171,8 +176,8 @@ public class PatientSearchViewModel : ViewModelBase
             return;
         }
 
-        // Rechercher
-        var results = _patientIndex.Search(SearchText, 10);
+        // Rechercher avec le texte nettoyé
+        var results = _patientIndex.Search(cleanedText, 10);
 
         Suggestions.Clear();
         foreach (var patient in results)
@@ -200,15 +205,23 @@ public class PatientSearchViewModel : ViewModelBase
     /// </summary>
     public void ValidateSelection()
     {
-        // Si option "Créer patient" affichée et sélectionnée
-        if (ShowCreateOption && (SelectedSuggestionIndex < 0 || Suggestions.Count == 0))
+        // Si option "Créer patient" affichée
+        if (ShowCreateOption)
         {
             CreatePatientRequested?.Invoke(this, SearchText);
             ClearSearch();
             return;
         }
 
-        // Sinon, sélectionner le patient
+        // Si aucune sélection mais des suggestions → Sélectionner le premier résultat
+        if (SelectedSuggestionIndex < 0 && Suggestions.Count > 0)
+        {
+            SelectedPatient = Suggestions[0];
+            ClearSearch();
+            return;
+        }
+
+        // Sinon, sélectionner le patient à l'index choisi
         if (SelectedSuggestionIndex >= 0 && SelectedSuggestionIndex < Suggestions.Count)
         {
             SelectedPatient = Suggestions[SelectedSuggestionIndex];

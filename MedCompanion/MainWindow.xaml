@@ -130,6 +130,10 @@
                                          BorderThickness="0"
                                          Background="Transparent"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.InputBindings>
+                                        <MouseBinding MouseAction="LeftDoubleClick" Command="{Binding ValidateCommand}" />
+                                        <KeyBinding Key="Enter" Command="{Binding ValidateCommand}" />
+                                    </ListBox.InputBindings>
                                     <ListBox.ItemContainerStyle>
                                         <Style TargetType="ListBoxItem">
                                             <Setter Property="Padding" Value="10"/>

@@ -271,11 +271,9 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         // Intercepter le collage pour forcer le texte brut uniquement
         DataObject.AddPastingHandler(SearchBox, OnSearchBoxPaste);
         
-        // OBSOLETE: SuggestList.SelectionChanged - Remplacé par binding MVVM sur SelectedSuggestionIndex
-        SuggestList.MouseDoubleClick += SuggestList_MouseDoubleClick;
-        SuggestList.KeyDown += SuggestList_KeyDown;
+        // OBSOLETE: SuggestList event handlers - Remplacés par InputBindings XAML
+        // OBSOLETE: ValidateBtn.Click - Remplacé par Command binding XAML
         
-        ValidateBtn.Click += ValidateBtn_Click;
         AnalysePromptsBtn.Click += AnalysePromptsBtn_Click;
         OpenPatientFolderBtn.Click += OpenPatientFolderBtn_Click;
         
@@ -760,43 +758,6 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         }
     }
 
-    // OBSOLETE: Remplacé par PatientSearchViewModel.SelectedSuggestionIndex via binding XAML
-    // Cette méthode n'est plus nécessaire car la sélection est gérée par le ViewModel
-    private void SuggestList_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (SuggestList.SelectedItem != null)
-        {
-            ValidateBtn.IsEnabled = true;
-            _selectedSuggestionIndex = SuggestList.SelectedIndex;
-        }
-    }
-
-    private void SuggestList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
-    {
-        if (SuggestList.SelectedItem != null)
-        {
-            HandleSuggestionSelection(SuggestList.SelectedItem);
-        }
-    }
-
-    private void SuggestList_KeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter && SuggestList.SelectedItem != null)
-        {
-            HandleSuggestionSelection(SuggestList.SelectedItem);
-            e.Handled = true;
-        }
-    }
-
-    // OBSOLETE: Remplacé par PatientSearchViewModel.ValidateCommand via binding Command XAML
-    // Cette méthode n'est plus appelée car ValidateBtn utilise Command binding
-    private void ValidateBtn_Click(object sender, RoutedEventArgs e)
-    {
-        if (SuggestList.SelectedItem != null)
-        {
-            HandleSuggestionSelection(SuggestList.SelectedItem);
-        }
-    }
     
     private void CreatePatientBorder_Click(object sender, MouseButtonEventArgs e)
     {
