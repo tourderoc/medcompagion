@@ -4,7 +4,8 @@
         Title="MedCompanion - Assistant Pédopsychiatrie" 
         Height="900" Width="1600"
         MinHeight="700" MinWidth="1200"
-        Background="#F5F5F5">
+        Background="#F5F5F5"
+        Icon="Assets/app-icon.ico">
     
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
