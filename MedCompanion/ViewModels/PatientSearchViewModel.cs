@@ -280,6 +280,9 @@ public class PatientSearchViewModel : ViewModelBase
         Suggestions.Clear();
         ShowCreateOption = false;
         SelectedSuggestionIndex = -1;
+        
+        // Notifier ValidateCommand que les conditions ont changé
+        (ValidateCommand as RelayCommand)?.RaiseCanExecuteChanged();
     }
 
     /// <summary>
