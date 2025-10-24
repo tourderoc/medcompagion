@@ -75,6 +75,7 @@
                     <Border Grid.Column="0" BorderBrush="#BDC3C7" BorderThickness="2" CornerRadius="8" Background="White">
                         <Grid>
                             <TextBox x:Name="SearchBox" 
+                                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                                      Height="45" 
                                      FontSize="15"
                                      Padding="45,0,15,0"
