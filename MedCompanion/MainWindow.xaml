@@ -102,6 +102,7 @@
                     <Popup x:Name="SuggestPopup"
                            PlacementTarget="{Binding ElementName=SearchBox}"
                            Placement="Bottom"
+                           IsOpen="{Binding IsPopupOpen}"
                            StaysOpen="False"
                            AllowsTransparency="True"
                            Width="{Binding ElementName=SearchBox, Path=ActualWidth}"
@@ -115,6 +116,8 @@
                                 <DropShadowEffect ShadowDepth="2" BlurRadius="8" Opacity="0.3"/>
                             </Border.Effect>
                             <ListBox x:Name="SuggestList"
+                                     ItemsSource="{Binding Suggestions}"
+                                     SelectedIndex="{Binding SelectedSuggestionIndex}"
                                      BorderThickness="0"
                                      Background="Transparent"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
