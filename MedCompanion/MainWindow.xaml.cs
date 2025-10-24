@@ -5156,13 +5156,14 @@ patient: {_selectedPatient.NomComplet}
             return;
         }
         
-        // Le tuple est : (DateTime date, string type, string preview, string mdPath, string? docxPath)
-        // Utiliser un cast dynamique pour accéder aux éléments du tuple
+        // Utiliser un cast vers OrdonnanceItem pour accéder aux propriétés
         try
         {
-            dynamic itemDynamic = OrdonnancesList.SelectedItem;
-            var filePath = (string)itemDynamic.Item4;  // mdPath
-            var docxPath = itemDynamic.Item5 as string;  // docxPath (peut être null)
+            var ordonnanceItem = OrdonnancesList.SelectedItem as ViewModels.OrdonnanceItem;
+            if (ordonnanceItem == null) return;
+            
+            var filePath = ordonnanceItem.MdPath;
+            var docxPath = ordonnanceItem.DocxPath;
             
             if (!string.IsNullOrEmpty(filePath) && File.Exists(filePath))
             {
@@ -5230,12 +5231,13 @@ patient: {_selectedPatient.NomComplet}
         if (OrdonnancesList.SelectedItem == null)
             return;
         
-        // Le tuple est : (DateTime date, string type, string preview, string mdPath, string? docxPath)
-        // Utiliser un cast dynamique pour accéder aux éléments du tuple
+        // Utiliser un cast vers OrdonnanceItem pour accéder aux propriétés
         try
         {
-            dynamic itemDynamic = OrdonnancesList.SelectedItem;
-            var docxPath = itemDynamic.Item5 as string;  // docxPath
+            var ordonnanceItem = OrdonnancesList.SelectedItem as ViewModels.OrdonnanceItem;
+            if (ordonnanceItem == null) return;
+            
+            var docxPath = ordonnanceItem.DocxPath;
             
             if (!string.IsNullOrEmpty(docxPath) && File.Exists(docxPath))
             {
