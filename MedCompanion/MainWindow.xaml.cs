@@ -172,6 +172,9 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
             // Pour l'instant, on garde la logique existante
         };
         
+        // Configurer le DataContext du SearchBox pour le binding
+        SearchBox.DataContext = _patientSearchViewModel;
+        
         // Vérifier la clé API
         if (!_openAIService.IsApiKeyConfigured())
         {
