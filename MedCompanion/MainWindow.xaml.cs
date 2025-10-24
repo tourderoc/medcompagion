@@ -36,6 +36,8 @@ public partial class MainWindow : Window
     
     // ViewModels MVVM (propriété publique pour binding XAML)
     public ViewModels.PatientSearchViewModel PatientSearchViewModel { get; }
+    public ViewModels.OrdonnanceViewModel OrdonnanceViewModel { get; }
+
     
     private PatientIndexEntry? _selectedPatient;
     private IntentDetectionResult? _currentSuggestion;
@@ -160,6 +162,19 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         _formulaireService = new FormulaireAssistantService(_openAIService);
         _ordonnanceService = new OrdonnanceService(_letterService, _storageService);
         _synthesisService = new SynthesisService(_openAIService, _storageService, _contextLoader);
+        // Initialiser OrdonnanceViewModel
+OrdonnanceViewModel = new ViewModels.OrdonnanceViewModel(_ordonnanceService);
+OrdonnanceViewModel.GenerateIDERequested += (s, e) => {
+    IDEOrdonnanceButton_Click(null, new RoutedEventArgs());
+};
+OrdonnanceViewModel.ActionCompleted += (s, message) => {
+    StatusTextBlock.Text = message;
+    if (message.StartsWith("✅"))
+        StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+    else
+        StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+};
+
         
         // Initialiser le ViewModel de recherche patient
         PatientSearchViewModel = new ViewModels.PatientSearchViewModel(_patientIndex);
