@@ -168,8 +168,60 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
             if (patient != null) LoadPatientAsync(patient);
         };
         PatientSearchViewModel.CreatePatientRequested += (s, query) => {
-            // TODO: Implémenter la création de patient via le ViewModel
-            // Pour l'instant, on garde la logique existante
+            // Parser le texte avec Doctolib
+            var parseResult = _parsingService.ParseDoctolibBlock(query);
+            
+            CreatePatientDialog dialog;
+            if (parseResult.Success && !string.IsNullOrEmpty(parseResult.Prenom) && !string.IsNullOrEmpty(parseResult.Nom))
+            {
+                dialog = new CreatePatientDialog(
+                    parseResult.Prenom, 
+                    parseResult.Nom, 
+                    parseResult.Dob, 
+                    parseResult.Sex
+                );
+                
+                // Si texte restant, le mettre dans note brute
+                if (!string.IsNullOrEmpty(parseResult.RemainingText))
+                {
+                    RawNoteText.Text = parseResult.RemainingText;
+                }
+            }
+            else
+            {
+                // Parser simple "Prénom Nom"
+                var (prenom, nom) = _parsingService.ParseSimpleFormat(query);
+                dialog = new CreatePatientDialog();
+                if (prenom != null) dialog.PrenomTextBox.Text = prenom;
+                if (nom != null) dialog.NomTextBox.Text = nom;
+            }
+            
+            dialog.Owner = this;
+            if (dialog.ShowDialog() == true && dialog.Result != null)
+            {
+                var (success, message, id, path) = _patientIndex.Upsert(dialog.Result);
+                
+                if (success && id != null && path != null)
+                {
+                    // Créer PatientIndexEntry et charger immédiatement
+                    var newPatient = new PatientIndexEntry
+                    {
+                        Id = id,
+                        Prenom = dialog.Result.Prenom,
+                        Nom = dialog.Result.Nom,
+                        Dob = dialog.Result.Dob,
+                        Sexe = dialog.Result.Sexe,
+                        DirectoryPath = path
+                    };
+                    
+                    LoadPatientAsync(newPatient);
+                }
+                else
+                {
+                    StatusTextBlock.Text = $"❌ {message}";
+                    StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+                }
+            }
         };
         
         // Configurer le DataContext de la fenêtre pour le binding XAML
@@ -745,6 +797,11 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
             HandleSuggestionSelection(SuggestList.SelectedItem);
         }
     }
+    
+    private void CreatePatientBorder_Click(object sender, MouseButtonEventArgs e)
+    {
+        PatientSearchViewModel?.CreatePatientCommand?.Execute(PatientSearchViewModel?.SearchText);
+    }
 
     private void HandleSuggestionSelection(object item)
     {
@@ -1203,67 +1260,82 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
     
     private void LoadPatientAsync(PatientIndexEntry patient)
     {
-        // Réinitialiser l'interface pour le nouveau patient
-        ResetPatientUI();
-        
-        _selectedPatient = patient;
-        
-        // Afficher carte
-        PatientCardPanel.Visibility = Visibility.Visible;
-        
-        var metadata = _patientIndex.GetMetadata(patient.Id);
-        if (metadata != null)
+        try
         {
-            RenderPatientCard(metadata);
-        }
-        else
-        {
-            PatientNameLabel.Text = $"{patient.Nom} {patient.Prenom}";
-            PatientAgeLabel.Text = patient.Age.HasValue ? $"{patient.Age} ans" : "";
-            PatientDobLabel.Text = !string.IsNullOrEmpty(patient.DobFormatted) ? $"Né(e) le {patient.DobFormatted}" : "";
-            PatientSexLabel.Text = patient.Sexe == "H" ? "Homme" : patient.Sexe == "F" ? "Femme" : "";
-        }
-        
-        // Charger notes, courriers, documents, formulaires, ordonnances, synthèse et échanges sauvegardés
-        RefreshNotesList();
-        RefreshLettersList();
-        LoadSavedExchanges();
-        RefreshAttestationsList();
-        LoadPatientDocuments();
-        LoadPatientFormulaires();
-        LoadPatientOrdonnances();
-        LoadPatientSynthesis();
-        
-        // Vérifier si le patient a des notes structurées
-        bool hasNotes = PatientHasStructuredNotes(patient.NomComplet);
-        
-        // Désactiver les contrôles de courrier si pas de notes
-        TemplateLetterCombo.IsEnabled = hasNotes;
-        AutoAdaptAIToggle.IsEnabled = hasNotes;
-        
-        if (!hasNotes)
-        {
-            // Reset sélection ComboBox
-            TemplateLetterCombo.SelectedIndex = 0;
+            // Réinitialiser l'interface pour le nouveau patient
+            ResetPatientUI();
             
-            // Message explicatif
-            StatusTextBlock.Text = "⚠️ Patient sans notes - Fonctionnalité courriers désactivée. Structurez d'abord une note.";
-            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+            _selectedPatient = patient;
+            
+            // Afficher carte
+            PatientCardPanel.Visibility = Visibility.Visible;
+            
+            var metadata = _patientIndex.GetMetadata(patient.Id);
+            if (metadata != null)
+            {
+                RenderPatientCard(metadata);
+            }
+            else
+            {
+                PatientNameLabel.Text = $"{patient.Nom} {patient.Prenom}";
+                PatientAgeLabel.Text = patient.Age.HasValue ? $"{patient.Age} ans" : "";
+                PatientDobLabel.Text = !string.IsNullOrEmpty(patient.DobFormatted) ? $"Né(e) le {patient.DobFormatted}" : "";
+                PatientSexLabel.Text = patient.Sexe == "H" ? "Homme" : patient.Sexe == "F" ? "Femme" : "";
+            }
+            
+            // Charger notes, courriers, documents, formulaires, ordonnances, synthèse et échanges sauvegardés
+            RefreshNotesList();
+            RefreshLettersList();
+            LoadSavedExchanges();
+            RefreshAttestationsList();
+            LoadPatientDocuments();
+            LoadPatientFormulaires();
+            LoadPatientOrdonnances();
+            LoadPatientSynthesis();
+            
+            // Vérifier si le patient a des notes structurées
+            bool hasNotes = PatientHasStructuredNotes(patient.NomComplet);
+            
+            // Désactiver les contrôles de courrier si pas de notes
+            TemplateLetterCombo.IsEnabled = hasNotes;
+            AutoAdaptAIToggle.IsEnabled = hasNotes;
+            
+            if (!hasNotes)
+            {
+                // Reset sélection ComboBox
+                TemplateLetterCombo.SelectedIndex = 0;
+                
+                // Message explicatif
+                StatusTextBlock.Text = "⚠️ Patient sans notes - Fonctionnalité courriers désactivée. Structurez d'abord une note.";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+            }
+            else
+            {
+                StatusTextBlock.Text = $"✓ Dossier chargé: {patient.NomComplet}";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+            }
+            
+            // Clear search et fermer popup
+            SearchBox.Text = "";
+            SearchPlaceholder.Visibility = Visibility.Visible;
+            ValidateBtn.IsEnabled = false;
+            SuggestPopup.IsOpen = false;
+            
+            // Placer le focus sur la zone de note brute pour commencer à travailler
+            RawNoteText.Focus();
         }
-        else
+        catch (Exception ex)
         {
-            StatusTextBlock.Text = $"✓ Dossier chargé: {patient.NomComplet}";
-            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+            StatusTextBlock.Text = $"❌ Erreur chargement patient: {ex.Message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+            
+            MessageBox.Show(
+                $"Erreur lors du chargement du dossier patient :\n\n{ex.Message}\n\nStack Trace:\n{ex.StackTrace}",
+                "Erreur critique",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error
+            );
         }
-        
-        // Clear search et fermer popup
-        SearchBox.Text = "";
-        SearchPlaceholder.Visibility = Visibility.Visible;
-        ValidateBtn.IsEnabled = false;
-        SuggestPopup.IsOpen = false;
-        
-        // Placer le focus sur la zone de note brute pour commencer à travailler
-        RawNoteText.Focus();
     }
 
     // ===== MÉMOIRE CHAT =====

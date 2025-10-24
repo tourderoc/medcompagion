@@ -122,46 +122,81 @@
                             <Border.Effect>
                                 <DropShadowEffect ShadowDepth="2" BlurRadius="8" Opacity="0.3"/>
                             </Border.Effect>
-                            <ListBox x:Name="SuggestList"
-                                     ItemsSource="{Binding Suggestions}"
-                                     SelectedIndex="{Binding SelectedSuggestionIndex}"
-                                     BorderThickness="0"
-                                     Background="Transparent"
-                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                                <ListBox.ItemContainerStyle>
-                                    <Style TargetType="ListBoxItem">
-                                        <Setter Property="Padding" Value="10"/>
-                                        <Setter Property="Template">
-                                            <Setter.Value>
-                                                <ControlTemplate TargetType="ListBoxItem">
-                                                    <Border x:Name="Border" 
-                                                            Background="{TemplateBinding Background}" 
-                                                            Padding="{TemplateBinding Padding}"
-                                                            CornerRadius="6"
-                                                            Margin="2">
-                                                        <ContentPresenter/>
-                                                    </Border>
-                                                    <ControlTemplate.Triggers>
-                                                        <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter TargetName="Border" Property="Background" Value="#F0F0F0"/>
-                                                        </Trigger>
-                                                        <Trigger Property="IsSelected" Value="True">
-                                                            <Setter TargetName="Border" Property="Background" Value="#E3F2FD"/>
-                                                        </Trigger>
-                                                    </ControlTemplate.Triggers>
-                                                </ControlTemplate>
-                                            </Setter.Value>
-                                        </Setter>
-                                    </Style>
-                                </ListBox.ItemContainerStyle>
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding DisplayLabel}" 
-                                                  FontSize="13" 
-                                                  TextWrapping="Wrap"/>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
+                            <StackPanel>
+                                <!-- Liste des patients -->
+                                <ListBox x:Name="SuggestList"
+                                         ItemsSource="{Binding Suggestions}"
+                                         SelectedIndex="{Binding SelectedSuggestionIndex}"
+                                         BorderThickness="0"
+                                         Background="Transparent"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="Padding" Value="10"/>
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="ListBoxItem">
+                                                        <Border x:Name="Border" 
+                                                                Background="{TemplateBinding Background}" 
+                                                                Padding="{TemplateBinding Padding}"
+                                                                CornerRadius="6"
+                                                                Margin="2">
+                                                            <ContentPresenter/>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="Border" Property="Background" Value="#F0F0F0"/>
+                                                            </Trigger>
+                                                            <Trigger Property="IsSelected" Value="True">
+                                                                <Setter TargetName="Border" Property="Background" Value="#E3F2FD"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding DisplayLabel}" 
+                                                      FontSize="13" 
+                                                      TextWrapping="Wrap"/>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                
+                                <!-- Option "Créer patient" (visible si aucun résultat) -->
+                                <Border x:Name="CreatePatientBorder"
+                                        Background="#E8F5E9"
+                                        BorderBrush="#4CAF50"
+                                        BorderThickness="1"
+                                        CornerRadius="6"
+                                        Padding="12"
+                                        Margin="2"
+                                        Cursor="Hand"
+                                        MouseLeftButtonDown="CreatePatientBorder_Click">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ShowCreateOption}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="➕" 
+                                                  FontSize="16" 
+                                                  Margin="0,0,8,0" 
+                                                  VerticalAlignment="Center"/>
+                                        <TextBlock FontSize="13" VerticalAlignment="Center">
+                                            <Run Text="Créer"/>
+                                            <Run Text="{Binding SearchText, StringFormat=' &quot;{0}&quot;'}" FontWeight="SemiBold"/>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
                         </Border>
                     </Popup>
                     

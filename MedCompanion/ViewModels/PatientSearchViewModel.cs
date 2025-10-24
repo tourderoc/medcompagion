@@ -17,6 +17,7 @@ public class PatientSearchViewModel : ViewModelBase
     private bool _isPopupOpen;
     private PatientIndexEntry? _selectedPatient;
     private int _selectedSuggestionIndex = -1;
+    private bool _showCreateOption;
 
     /// <summary>
     /// Texte de recherche saisi par l'utilisateur
@@ -74,7 +75,23 @@ public class PatientSearchViewModel : ViewModelBase
     public int SelectedSuggestionIndex
     {
         get => _selectedSuggestionIndex;
-        set => SetProperty(ref _selectedSuggestionIndex, value);
+        set
+        {
+            if (SetProperty(ref _selectedSuggestionIndex, value))
+            {
+                // Notifier que ValidateCommand peut maintenant s'exécuter
+                (ValidateCommand as RelayCommand)?.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Indique si l'option "Créer patient" doit être affichée (aucun résultat trouvé)
+    /// </summary>
+    public bool ShowCreateOption
+    {
+        get => _showCreateOption;
+        set => SetProperty(ref _showCreateOption, value);
     }
 
     /// <summary>
@@ -150,6 +167,7 @@ public class PatientSearchViewModel : ViewModelBase
         {
             IsPopupOpen = false;
             Suggestions.Clear();
+            ShowCreateOption = false;
             return;
         }
 
@@ -162,8 +180,18 @@ public class PatientSearchViewModel : ViewModelBase
             Suggestions.Add(patient);
         }
 
-        // Ouvrir le popup si des résultats
-        IsPopupOpen = Suggestions.Count > 0;
+        // Si aucun résultat → Afficher option "Créer patient"
+        if (Suggestions.Count == 0)
+        {
+            ShowCreateOption = true;
+            IsPopupOpen = true; // Garder le popup ouvert
+        }
+        else
+        {
+            ShowCreateOption = false;
+            IsPopupOpen = true; // Ouvrir le popup si des résultats
+        }
+
         SelectedSuggestionIndex = -1;
     }
 
@@ -172,6 +200,15 @@ public class PatientSearchViewModel : ViewModelBase
     /// </summary>
     public void ValidateSelection()
     {
+        // Si option "Créer patient" affichée et sélectionnée
+        if (ShowCreateOption && (SelectedSuggestionIndex < 0 || Suggestions.Count == 0))
+        {
+            CreatePatientRequested?.Invoke(this, SearchText);
+            ClearSearch();
+            return;
+        }
+
+        // Sinon, sélectionner le patient
         if (SelectedSuggestionIndex >= 0 && SelectedSuggestionIndex < Suggestions.Count)
         {
             SelectedPatient = Suggestions[SelectedSuggestionIndex];
@@ -218,6 +255,7 @@ public class PatientSearchViewModel : ViewModelBase
         SearchText = string.Empty;
         IsPopupOpen = false;
         Suggestions.Clear();
+        ShowCreateOption = false;
         SelectedSuggestionIndex = -1;
     }
 
