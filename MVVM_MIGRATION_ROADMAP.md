@@ -8,6 +8,18 @@
 
 ---
 
+## 🚨 PRIORITÉ ABSOLUE : Fonctionnalité PATH [À FAIRE EN PREMIER]
+
+### ⚠️ NOTE IMPORTANTE
+**Avant de continuer la migration MVVM, il faut d'abord implémenter la fonctionnalité PATH.**
+
+Cette fonctionnalité est critique et doit être développée avant de poursuivre la migration des autres ViewModels.
+
+**Ajouté le** : 25/10/2025  
+**Statut** : ⏳ À faire en priorité
+
+---
+
 ## ✅ ÉTAPE 1 : Architecture MVVM de Base [TERMINÉE]
 
 ### Actions Réalisées

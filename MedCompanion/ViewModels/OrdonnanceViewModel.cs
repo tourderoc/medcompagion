@@ -278,13 +278,11 @@ public class OrdonnanceViewModel : ViewModelBase
 /// <summary>
 /// Représente une ordonnance dans la liste
 /// </summary>
-public class OrdonnanceItem : INotifyPropertyChanged
+public class OrdonnanceItem
 {
     public DateTime Date { get; set; }
     public string Type { get; set; } = string.Empty;
     public string Preview { get; set; } = string.Empty;
     public string MdPath { get; set; } = string.Empty;
     public string? DocxPath { get; set; }
-    
-    public event PropertyChangedEventHandler? PropertyChanged;
 }

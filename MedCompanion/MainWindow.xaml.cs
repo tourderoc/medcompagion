@@ -45,8 +45,9 @@ public partial class MainWindow : Window
     private IntentDetectionResult? _currentSuggestion;
     
     private string? _currentEditingFilePath;
-    private bool _isCurrentContentLetter = false;
-    private bool _isConsultationMode = false;
+    
+    // Instance unique du dialogue Prompts
+    private PromptsAnalysisDialog? _promptsDialog;
     
     // Toggle liste patients
     private bool _isPatientsListVisible = false;
@@ -252,6 +253,9 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
                     };
                     
                     LoadPatientAsync(newPatient);
+                    
+                    // Rafraîchir la liste des patients pour afficher le nouveau patient
+                    LoadPatientsInPanel();
                 }
                 else
                 {
@@ -1554,7 +1558,6 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
     /// </summary>
     private void EnterConsultationMode(string content)
     {
-        _isConsultationMode = true;
         
         // Trouver le Grid parent pour modifier les RowDefinitions
         var parentGrid = FindParentGrid(StructuredNoteText);
@@ -1617,8 +1620,6 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
     /// </summary>
     private void ExitConsultationMode()
     {
-        _isConsultationMode = false;
-        
         // Restaurer les RowDefinitions
         if (_notesGrid != null)
         {
@@ -1903,18 +1904,37 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
     {
         try
         {
+            // Vérifier si la fenêtre existe déjà
+            if (_promptsDialog != null)
+            {
+                // Fenêtre déjà ouverte → La mettre au premier plan
+                _promptsDialog.Activate();
+                _promptsDialog.Focus();
+                
+                StatusTextBlock.Text = "✓ Fenêtre Prompts déjà ouverte - Mise au premier plan";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
+                return;
+            }
+            
             StatusTextBlock.Text = "⏳ Ouverture...";
             StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
             
-            var dialog = new PromptsAnalysisDialog();
-            dialog.Owner = this;
-            dialog.Show();  // Non-modal: permet d'utiliser l'app principale en même temps
+            _promptsDialog = new PromptsAnalysisDialog();
+            _promptsDialog.Owner = this;
+            
+            // Nettoyer la référence quand la fenêtre est fermée
+            _promptsDialog.Closed += (s, args) => _promptsDialog = null;
+            
+            _promptsDialog.Show();  // Non-modal: permet d'utiliser l'app principale en même temps
             
             StatusTextBlock.Text = "✓ Dialogue ouvert (non-modal)";
             StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
         }
         catch (Exception ex)
         {
+            // Nettoyer la référence en cas d'erreur
+            _promptsDialog = null;
+            
             MessageBox.Show(
                 $"Erreur lors de l'ouverture du dialogue :\n\n{ex.Message}\n\nStack Trace:\n{ex.StackTrace}", 
                 "Erreur d'initialisation", 

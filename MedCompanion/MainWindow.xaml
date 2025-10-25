@@ -4,8 +4,7 @@
         Title="MedCompanion - Assistant Pédopsychiatrie" 
         Height="900" Width="1600"
         MinHeight="700" MinWidth="1200"
-        Background="#F5F5F5"
-        Icon="Assets/app-icon.ico">
+        Background="#F5F5F5">
     
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
@@ -524,11 +523,11 @@
             <Border Grid.Column="4" Background="White" CornerRadius="8" Padding="15" BorderBrush="#E0E0E0" BorderThickness="1">
                 <Grid>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="1*"/>
-                        <RowDefinition Height="5"/>
+                        <RowDefinition Height="3*"/>
+                        <RowDefinition Height="2"/>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="0.8*"/>
-                        <RowDefinition Height="3"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="2"/>
                         <RowDefinition Height="2*"/>
                     </Grid.RowDefinitions>
                     
@@ -710,10 +709,44 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="5"/>
                                 <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="5"/>
+                                <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             
-                            <Button x:Name="ModifierNoteButton" 
+                            <Button x:Name="AnnulerNoteButton" 
                                     Grid.Column="0"
+                                    Content="❌ Annuler" 
+                                    Height="38"
+                                    FontSize="14"
+                                    FontWeight="SemiBold"
+                                    Background="#95A5A6"
+                                    Foreground="White"
+                                    BorderThickness="0"
+                                    Cursor="Hand"
+                                    Visibility="{Binding NoteViewModel.IsAnnulerButtonVisible, Converter={StaticResource BoolToVisibilityConverter}}"
+                                    Command="{Binding NoteViewModel.CancelCommand}">
+                                <Button.Style>
+                                    <Style TargetType="Button">
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border Background="{TemplateBinding Background}" CornerRadius="6">
+                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter Property="Background" Value="#7F8C8D"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            
+                            <Button x:Name="ModifierNoteButton" 
+                                    Grid.Column="2"
                                     Content="✏️ Modifier" 
                                     Height="38"
                                     FontSize="14"
@@ -745,7 +778,7 @@
                             </Button>
                             
                             <Button x:Name="SupprimerNoteButton" 
-                                    Grid.Column="2"
+                                    Grid.Column="4"
                                     Content="🗑️ Supprimer" 
                                     Height="38"
                                     FontSize="14"
@@ -775,41 +808,43 @@
                                     </Style>
                                 </Button.Style>
                             </Button>
+                            
+                            <Button x:Name="ValiderSauvegarderButton" 
+                                    Grid.Column="2"
+                                    Grid.ColumnSpan="3"
+                                    Content="💾 Valider &amp; Sauvegarder" 
+                                    Height="38"
+                                    FontSize="14"
+                                    FontWeight="SemiBold"
+                                    Background="#27AE60"
+                                    Foreground="White"
+                                    BorderThickness="0"
+                                    Cursor="Hand"
+                                    Visibility="{Binding NoteViewModel.IsSauvegarderButtonVisible, Converter={StaticResource BoolToVisibilityConverter}}"
+                                    Command="{Binding NoteViewModel.SaveCommand}">
+                                <Button.Style>
+                                    <Style TargetType="Button">
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border Background="{TemplateBinding Background}" CornerRadius="6">
+                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter Property="Background" Value="#229954"/>
+                                            </Trigger>
+                                            <Trigger Property="IsEnabled" Value="False">
+                                                <Setter Property="Background" Value="#BDC3C7"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
                         </Grid>
-                        
-                        <Button x:Name="ValiderSauvegarderButton" 
-                                Content="💾 Valider &amp; Sauvegarder" 
-                                Height="40"
-                                FontSize="14"
-                                FontWeight="SemiBold"
-                                Background="#27AE60"
-                                Foreground="White"
-                                BorderThickness="0"
-                                Cursor="Hand"
-                                Visibility="{Binding NoteViewModel.IsSauvegarderButtonVisible, Converter={StaticResource BoolToVisibilityConverter}}"
-                                Command="{Binding NoteViewModel.SaveCommand}">
-                            <Button.Style>
-                                <Style TargetType="Button">
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate TargetType="Button">
-                                                <Border Background="{TemplateBinding Background}" CornerRadius="6">
-                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                </Border>
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
-                                    <Style.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter Property="Background" Value="#229954"/>
-                                        </Trigger>
-                                        <Trigger Property="IsEnabled" Value="False">
-                                            <Setter Property="Background" Value="#BDC3C7"/>
-                                        </Trigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Button.Style>
-                        </Button>
                     </StackPanel>
                     
                     <!-- Note brute -->

@@ -91,6 +91,13 @@ namespace MedCompanion.ViewModels
             set => SetProperty(ref _isSauvegarderButtonVisible, value);
         }
 
+        private bool _isAnnulerButtonVisible = false;
+        public bool IsAnnulerButtonVisible
+        {
+            get => _isAnnulerButtonVisible;
+            set => SetProperty(ref _isAnnulerButtonVisible, value);
+        }
+
         private bool _isRawNoteVisible = true;
         public bool IsRawNoteVisible
         {
@@ -127,6 +134,7 @@ namespace MedCompanion.ViewModels
         public ICommand SaveCommand { get; }
         public ICommand EditCommand { get; }
         public ICommand DeleteCommand { get; }
+        public ICommand CancelCommand { get; }
 
         // ===== ÉVÉNEMENTS =====
 
@@ -161,6 +169,11 @@ namespace MedCompanion.ViewModels
             DeleteCommand = new RelayCommand(
                 execute: _ => DeleteNote(),
                 canExecute: _ => _currentEditingFilePath != null
+            );
+
+            CancelCommand = new RelayCommand(
+                execute: _ => CancelNote(),
+                canExecute: _ => true
             );
         }
 
@@ -219,6 +232,8 @@ namespace MedCompanion.ViewModels
             IsSauvegarderButtonEnabled = false;
             IsSauvegarderButtonVisible = false;
             IsStructurerButtonVisible = true;
+            IsRawNoteVisible = true;        // Ré-afficher la zone Note brute
+            IsAnnulerButtonVisible = false; // Masquer le bouton Annuler
             _currentEditingFilePath = null;
             _currentPatientName = null;
             Notes.Clear();
@@ -248,7 +263,8 @@ namespace MedCompanion.ViewModels
                 // MASQUER la zone Note brute en consultation
                 IsRawNoteVisible = false;
 
-                // Afficher SEULEMENT Modifier et Supprimer
+                // Afficher Annuler, Modifier et Supprimer en mode consultation
+                IsAnnulerButtonVisible = true;
                 IsModifierButtonVisible = true;
                 IsSupprimerButtonVisible = true;
                 IsSauvegarderButtonEnabled = false;
@@ -296,9 +312,13 @@ namespace MedCompanion.ViewModels
                     // Mode édition direct
                     IsStructuredNoteReadOnly = false;
 
-                    // Masquer Modifier, activer Sauvegarder
+                    // Afficher Annuler et Sauvegarder, masquer les autres
+                    IsAnnulerButtonVisible = true;
                     IsModifierButtonVisible = false;
+                    IsSupprimerButtonVisible = false;
                     IsSauvegarderButtonEnabled = true;
+                    IsSauvegarderButtonVisible = true;
+                    IsStructurerButtonVisible = false;
 
                     RaiseStatusMessage("✓ Note structurée avec succès");
 
@@ -388,9 +408,11 @@ namespace MedCompanion.ViewModels
                     IsStructuredNoteReadOnly = true;
                     IsModifierButtonVisible = false;
                     IsSupprimerButtonVisible = false;
+                    IsAnnulerButtonVisible = false;
                     IsSauvegarderButtonEnabled = false;
                     IsSauvegarderButtonVisible = false;
                     IsStructurerButtonVisible = true;
+                    IsRawNoteVisible = true;  // Ré-afficher la zone Note brute
                     _currentEditingFilePath = null;
                     SelectedNote = null;
 
@@ -419,14 +441,15 @@ namespace MedCompanion.ViewModels
     private void EnterEditMode()
     {
         IsStructuredNoteReadOnly = false;
+        IsAnnulerButtonVisible = true;
         IsModifierButtonVisible = false;
         IsSupprimerButtonVisible = false;
         IsSauvegarderButtonEnabled = true;
         IsSauvegarderButtonVisible = true;
-        IsStructurerButtonVisible = true;
+        IsStructurerButtonVisible = false;
         
-        // Ré-afficher la zone Note brute (au cas où on veut ajouter du contenu)
-        IsRawNoteVisible = true;
+        // Garder la Note brute masquée en mode édition
+        // IsRawNoteVisible reste à false
         
         // IMPORTANT: Forcer la réévaluation du Command même si la valeur était déjà true
         ((RelayCommand)SaveCommand).RaiseCanExecuteChanged();
@@ -450,6 +473,31 @@ namespace MedCompanion.ViewModels
         /// Événement déclenché pour demander la suppression
         /// </summary>
         public event EventHandler<string>? NoteDeleteRequested;
+
+        /// <summary>
+        /// Annule l'édition en cours et réinitialise l'interface
+        /// </summary>
+        private void CancelNote()
+        {
+            // Réinitialiser complètement l'interface
+            RawNoteText = string.Empty;
+            StructuredNoteDocument = new FlowDocument();
+            IsStructuredNoteReadOnly = true;
+            IsModifierButtonVisible = false;
+            IsSupprimerButtonVisible = false;
+            IsAnnulerButtonVisible = false;
+            IsSauvegarderButtonEnabled = false;
+            IsSauvegarderButtonVisible = false;
+            IsStructurerButtonVisible = true;
+            IsRawNoteVisible = true;
+            _currentEditingFilePath = null;
+            SelectedNote = null;
+
+            RaiseStatusMessage("❌ Annulé - Prêt pour une nouvelle note");
+
+            // Déclencher événement pour forcer MainWindow à vider le RichTextBox
+            NoteClearedAfterSave?.Invoke(this, EventArgs.Empty);
+        }
 
         /// <summary>
         /// Complète la suppression (appelé par MainWindow après confirmation)
@@ -542,13 +590,11 @@ namespace MedCompanion.ViewModels
     /// <summary>
     /// Représente un élément de note dans la liste
     /// </summary>
-    public class NoteItem : INotifyPropertyChanged
+    public class NoteItem
     {
-        public string FilePath { get; set; } = string.Empty;
+        public string FilePath { get; set; } = "";
+        public string DateLabel { get; set; } = "";
+        public string Preview { get; set; } = "";
         public DateTime Date { get; set; }
-        public string DateLabel { get; set; } = string.Empty;
-        public string Preview { get; set; } = string.Empty;
-
-        public event PropertyChangedEventHandler? PropertyChanged;
     }
 }
