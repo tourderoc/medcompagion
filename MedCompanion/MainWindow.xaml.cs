@@ -1162,13 +1162,14 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
     {
         try
         {
-            var patientDir = _storageService.GetPatientDirectory(nomComplet);
+            // Utiliser PathService pour obtenir le bon dossier de notes
+            var notesDir = _pathService.GetNotesDirectory(nomComplet);
             
-            if (!Directory.Exists(patientDir))
+            if (!Directory.Exists(notesDir))
                 return false;
             
-            // Vérifier s'il existe des fichiers .md dans le dossier patient
-            var mdFiles = Directory.GetFiles(patientDir, "*.md", SearchOption.TopDirectoryOnly);
+            // Vérifier s'il existe des fichiers .md dans le dossier notes
+            var mdFiles = Directory.GetFiles(notesDir, "*.md", SearchOption.TopDirectoryOnly);
             return mdFiles.Length > 0;
         }
         catch
