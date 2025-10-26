@@ -17,13 +17,16 @@ namespace MedCompanion.Services
     {
         private readonly string _patientsRoot;
         private readonly string _recentPatientsPath;
+        private readonly PathService? _pathService;
         private List<PatientIndexEntry> _index = new();
         private FileSystemWatcher? _watcher;
         private List<string> _recentPatientIds = new();
         private const int MaxRecentPatients = 5;
 
-        public PatientIndexService()
+        public PatientIndexService(PathService? pathService = null)
         {
+            _pathService = pathService;
+            
             var documentsPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
             _patientsRoot = Path.Combine(documentsPath, "MedCompanion", "patients");
             _recentPatientsPath = Path.Combine(documentsPath, "MedCompanion", "recent-patients.json");
@@ -424,68 +427,28 @@ namespace MedCompanion.Services
 
             try
             {
-                foreach (var yearDir in Directory.GetDirectories(entry.DirectoryPath).Where(d => int.TryParse(Path.GetFileName(d), out _)))
+                // Si PathService est disponible, utiliser la nouvelle structure /notes/
+                if (_pathService != null)
                 {
-                    foreach (var mdFile in Directory.GetFiles(yearDir, "*.md"))
+                    // Convertir l'ID en nom complet pour PathService
+                    var patientName = entry.NomComplet;
+                    var notesFolder = _pathService.GetNotesDirectory(patientName);
+                    if (Directory.Exists(notesFolder))
                     {
-                        try
+                        foreach (var mdFile in Directory.GetFiles(notesFolder, "*.md"))
                         {
-                            var content = File.ReadAllText(mdFile);
-                            var lines = content.Split('\n');
-                            
-                            // Extraire la date depuis le nom du fichier (format: YYYY-MM-DD_HHmm_...)
-                            var fileName = Path.GetFileNameWithoutExtension(mdFile);
-                            var parts = fileName.Split('_');
-                            
-                            // Extraire date + heure (2 premières parties : "2025-10-24" + "1448")
-                            var datePart = parts.Length >= 2 
-                                ? $"{parts[0]}_{parts[1]}"  // "2025-10-24_1448"
-                                : parts[0];  // Fallback si format ancien
-                            
-                            // Parser avec format personnalisé pour supporter "yyyy-MM-dd_HHmm"
-                            DateTime fileDate;
-                            if (DateTime.TryParseExact(datePart, "yyyy-MM-dd_HHmm", 
-                                System.Globalization.CultureInfo.InvariantCulture, 
-                                System.Globalization.DateTimeStyles.None, out fileDate))
-                            {
-                                // Parsing réussi avec heure/minutes
-                            }
-                            else if (DateTime.TryParse(parts[0], out fileDate))
-                            {
-                                // Fallback : parsing simple de la date seule (ancien format)
-                            }
-                            else
-                            {
-                                continue; // Skip ce fichier si impossible à parser
-                            }
-                            
-                            // Extraction du preview (code existant)
-                            {
-                                // Extraire un aperçu (première ligne non-YAML)
-                                var preview = "Note structurée";
-                                bool inYaml = false;
-                                foreach (var line in lines)
-                                {
-                                    if (line.Trim() == "---")
-                                    {
-                                        inYaml = !inYaml;
-                                        continue;
-                                    }
-                                    if (!inYaml && !string.IsNullOrWhiteSpace(line))
-                                    {
-                                        preview = line.Trim();
-                                        if (preview.Length > 60)
-                                            preview = preview.Substring(0, 60) + "...";
-                                        break;
-                                    }
-                                }
-                                
-                                notes.Add((mdFile, fileDate, preview));
-                            }
+                            AddNoteToList(mdFile, notes);
                         }
-                        catch
+                    }
+                }
+                else
+                {
+                    // Fallback : ancienne structure /2025/*.md pour compatibilité
+                    foreach (var yearDir in Directory.GetDirectories(entry.DirectoryPath).Where(d => int.TryParse(Path.GetFileName(d), out _)))
+                    {
+                        foreach (var mdFile in Directory.GetFiles(yearDir, "*.md"))
                         {
-                            // Ignorer les fichiers problématiques
+                            AddNoteToList(mdFile, notes);
                         }
                     }
                 }
@@ -496,6 +459,69 @@ namespace MedCompanion.Services
             }
 
             return notes.OrderByDescending(n => n.date).ToList();
+        }
+
+        /// <summary>
+        /// Méthode helper pour extraire les informations d'une note et l'ajouter à la liste
+        /// </summary>
+        private void AddNoteToList(string mdFile, List<(string filePath, DateTime date, string preview)> notes)
+        {
+            try
+            {
+                var content = File.ReadAllText(mdFile);
+                var lines = content.Split('\n');
+                
+                // Extraire la date depuis le nom du fichier (format: YYYY-MM-DD_HHmm_...)
+                var fileName = Path.GetFileNameWithoutExtension(mdFile);
+                var parts = fileName.Split('_');
+                
+                // Extraire date + heure (2 premières parties : "2025-10-24" + "1448")
+                var datePart = parts.Length >= 2 
+                    ? $"{parts[0]}_{parts[1]}"  // "2025-10-24_1448"
+                    : parts[0];  // Fallback si format ancien
+                
+                // Parser avec format personnalisé pour supporter "yyyy-MM-dd_HHmm"
+                DateTime fileDate;
+                if (DateTime.TryParseExact(datePart, "yyyy-MM-dd_HHmm", 
+                    System.Globalization.CultureInfo.InvariantCulture, 
+                    System.Globalization.DateTimeStyles.None, out fileDate))
+                {
+                    // Parsing réussi avec heure/minutes
+                }
+                else if (DateTime.TryParse(parts[0], out fileDate))
+                {
+                    // Fallback : parsing simple de la date seule (ancien format)
+                }
+                else
+                {
+                    return; // Skip ce fichier si impossible à parser
+                }
+                
+                // Extraire un aperçu (première ligne non-YAML)
+                var preview = "Note structurée";
+                bool inYaml = false;
+                foreach (var line in lines)
+                {
+                    if (line.Trim() == "---")
+                    {
+                        inYaml = !inYaml;
+                        continue;
+                    }
+                    if (!inYaml && !string.IsNullOrWhiteSpace(line))
+                    {
+                        preview = line.Trim();
+                        if (preview.Length > 60)
+                            preview = preview.Substring(0, 60) + "...";
+                        break;
+                    }
+                }
+                
+                notes.Add((mdFile, fileDate, preview));
+            }
+            catch
+            {
+                // Ignorer les fichiers problématiques
+            }
         }
         
         /// <summary>

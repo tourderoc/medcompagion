@@ -158,7 +158,7 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         _storageService = new StorageService(_pathService);
         _contextLoader = new ContextLoader(_storageService);
         _parsingService = new ParsingService();
-        _patientIndex = new PatientIndexService();
+        _patientIndex = new PatientIndexService(_pathService);
         _letterService = new LetterService(_openAIService, _contextLoader, _storageService);
         _intentService = new IntentDetectionService();
         _templateExtractor = new TemplateExtractorService(_openAIService);
