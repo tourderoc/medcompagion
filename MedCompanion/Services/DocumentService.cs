@@ -16,20 +16,21 @@ namespace MedCompanion.Services
     public class DocumentService
     {
         private readonly OpenAIService _aiService;
-        private const string DocumentsFolder = "documents";
+        private readonly PathService _pathService;
         private const string IndexFileName = "documents-index.json";
         
-        public DocumentService(OpenAIService aiService)
+        public DocumentService(OpenAIService aiService, PathService pathService)
         {
             _aiService = aiService;
+            _pathService = pathService;
         }
         
         /// <summary>
         /// Crée la structure de dossiers documents pour un patient
         /// </summary>
-        public void EnsureDocumentStructure(string patientFolderPath)
+        public void EnsureDocumentStructure(string nomComplet)
         {
-            var documentsPath = Path.Combine(patientFolderPath, DocumentsFolder);
+            var documentsPath = _pathService.GetDocumentsDirectory(nomComplet);
             
             if (!Directory.Exists(documentsPath))
             {
@@ -52,7 +53,7 @@ namespace MedCompanion.Services
         /// </summary>
         public async Task<(bool success, PatientDocument? document, string message)> ImportDocumentAsync(
             string sourceFilePath, 
-            string patientFolderPath)
+            string nomComplet)
         {
             try
             {
@@ -73,7 +74,7 @@ namespace MedCompanion.Services
                 }
                 
                 // Assurer la structure de dossiers
-                EnsureDocumentStructure(patientFolderPath);
+                EnsureDocumentStructure(nomComplet);
                 
                 // Extraire le texte du document
                 string extractedText = await ExtractTextFromFileAsync(sourceFilePath);
@@ -99,7 +100,8 @@ namespace MedCompanion.Services
                 };
                 
                 // Copier le fichier dans le bon dossier
-                var targetFolder = Path.Combine(patientFolderPath, DocumentsFolder, document.Category);
+                var documentsPath = _pathService.GetDocumentsDirectory(nomComplet);
+                var targetFolder = Path.Combine(documentsPath, document.Category);
                 var targetPath = Path.Combine(targetFolder, document.FileName);
                 
                 // Gérer les doublons de nom
@@ -117,7 +119,7 @@ namespace MedCompanion.Services
                 document.FilePath = targetPath;
                 
                 // Sauvegarder dans l'index
-                await SaveDocumentToIndexAsync(patientFolderPath, document);
+                await SaveDocumentToIndexAsync(nomComplet, document);
                 
                 return (true, document, "Document importé avec succès.");
             }
@@ -283,9 +285,10 @@ SYNTHESE: [synthèse]";
         /// <summary>
         /// Sauvegarde un document dans l'index JSON
         /// </summary>
-        private async Task SaveDocumentToIndexAsync(string patientFolderPath, PatientDocument document)
+        private async Task SaveDocumentToIndexAsync(string nomComplet, PatientDocument document)
         {
-            var indexPath = Path.Combine(patientFolderPath, DocumentsFolder, IndexFileName);
+            var documentsPath = _pathService.GetDocumentsDirectory(nomComplet);
+            var indexPath = Path.Combine(documentsPath, IndexFileName);
             
             List<PatientDocument> documents;
             if (File.Exists(indexPath))
@@ -308,9 +311,10 @@ SYNTHESE: [synthèse]";
         /// <summary>
         /// Récupère tous les documents d'un patient
         /// </summary>
-        public async Task<List<PatientDocument>> GetAllDocumentsAsync(string patientFolderPath)
+        public async Task<List<PatientDocument>> GetAllDocumentsAsync(string nomComplet)
         {
-            var indexPath = Path.Combine(patientFolderPath, DocumentsFolder, IndexFileName);
+            var documentsPath = _pathService.GetDocumentsDirectory(nomComplet);
+            var indexPath = Path.Combine(documentsPath, IndexFileName);
             
             if (!File.Exists(indexPath))
                 return new List<PatientDocument>();
@@ -329,9 +333,9 @@ SYNTHESE: [synthèse]";
         /// <summary>
         /// Génère une synthèse globale de tous les documents d'un patient
         /// </summary>
-        public async Task<string> GenerateGlobalSynthesisAsync(string patientFolderPath)
+        public async Task<string> GenerateGlobalSynthesisAsync(string nomComplet)
         {
-            var documents = await GetAllDocumentsAsync(patientFolderPath);
+            var documents = await GetAllDocumentsAsync(nomComplet);
             
             if (!documents.Any())
                 return "Aucun document disponible pour ce patient.";
@@ -367,7 +371,8 @@ Crée une synthèse en Markdown avec:
                 }
                 
                 // Sauvegarder la synthèse
-                var synthesisPath = Path.Combine(patientFolderPath, DocumentsFolder, "synthese-globale.md");
+                var documentsPath = _pathService.GetDocumentsDirectory(nomComplet);
+                var synthesisPath = Path.Combine(documentsPath, "synthese-globale.md");
                 await File.WriteAllTextAsync(synthesisPath, synthesis);
                 
                 return synthesis;
@@ -431,11 +436,12 @@ Crée une synthèse structurée avec:
         /// <summary>
         /// Vérifie si une synthèse existe déjà pour un document donné
         /// </summary>
-        public (bool exists, string? synthesisPath) GetExistingSynthesis(PatientDocument document, string patientFolderPath)
+        public (bool exists, string? synthesisPath) GetExistingSynthesis(PatientDocument document, string nomComplet)
         {
             try
             {
-                var synthesisFolder = Path.Combine(patientFolderPath, DocumentsFolder, "syntheses");
+                var documentsPath = _pathService.GetDocumentsDirectory(nomComplet);
+                var synthesisFolder = Path.Combine(documentsPath, "syntheses");
                 
                 if (!Directory.Exists(synthesisFolder))
                     return (false, null);
@@ -530,7 +536,7 @@ Crée une synthèse structurée avec:
         /// <summary>
         /// Supprime un document (fichier physique + entrée dans l'index)
         /// </summary>
-        public async Task<(bool success, string message)> DeleteDocumentAsync(PatientDocument document, string patientFolderPath)
+        public async Task<(bool success, string message)> DeleteDocumentAsync(PatientDocument document, string nomComplet)
         {
             try
             {
@@ -541,7 +547,8 @@ Crée une synthèse structurée avec:
                 }
                 
                 // 2. Mettre à jour l'index JSON
-                var indexPath = Path.Combine(patientFolderPath, DocumentsFolder, IndexFileName);
+                var documentsPath = _pathService.GetDocumentsDirectory(nomComplet);
+                var indexPath = Path.Combine(documentsPath, IndexFileName);
                 
                 if (File.Exists(indexPath))
                 {

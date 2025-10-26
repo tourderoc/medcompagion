@@ -3589,10 +3589,10 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
         {
             if (_documentService == null)
             {
-                _documentService = new DocumentService(_openAIService);
+                _documentService = new DocumentService(_openAIService, _pathService);
             }
             
-            _allDocuments = await _documentService.GetAllDocumentsAsync(_selectedPatient.DirectoryPath);
+            _allDocuments = await _documentService.GetAllDocumentsAsync(_selectedPatient.NomComplet);
             ApplyDocumentFilter(_currentDocumentFilter);
         }
         catch (Exception ex)
@@ -3846,7 +3846,7 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
         try
         {
             // Vérifier si une synthèse existe déjà
-            var (exists, synthesisPath) = _documentService.GetExistingSynthesis(document, _selectedPatient.DirectoryPath);
+            var (exists, synthesisPath) = _documentService.GetExistingSynthesis(document, _selectedPatient.NomComplet);
             
             if (exists && !string.IsNullOrEmpty(synthesisPath))
             {
@@ -3983,7 +3983,7 @@ OrdonnanceViewModel.ActionCompleted += (s, message) => {
             StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
             
             // Utiliser la méthode du service
-            var (success, message) = await _documentService.DeleteDocumentAsync(document, _selectedPatient.DirectoryPath);
+            var (success, message) = await _documentService.DeleteDocumentAsync(document, _selectedPatient.NomComplet);
             
             if (success)
             {
