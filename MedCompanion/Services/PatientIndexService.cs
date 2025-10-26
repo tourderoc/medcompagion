@@ -56,7 +56,28 @@ namespace MedCompanion.Services
                 {
                     try
                     {
-                        var patientJsonPath = Path.Combine(patientDir, "patient.json");
+                        // Chercher d'abord dans le nouveau dossier info_patient/
+                        string? patientJsonPath = null;
+                        var dirName = Path.GetFileName(patientDir);
+                        
+                        if (_pathService != null)
+                        {
+                            // Utiliser PathService pour la nouvelle structure
+                            var parts = dirName.Split('_');
+                            if (parts.Length >= 2)
+                            {
+                                var nom = parts[0];
+                                var prenom = string.Join(" ", parts.Skip(1));
+                                var nomComplet = $"{prenom} {nom}";
+                                patientJsonPath = _pathService.GetPatientJsonPath(nomComplet);
+                            }
+                        }
+                        
+                        // Fallback : ancienne structure à la racine
+                        if (patientJsonPath == null || !File.Exists(patientJsonPath))
+                        {
+                            patientJsonPath = Path.Combine(patientDir, "patient.json");
+                        }
                         
                         if (File.Exists(patientJsonPath))
                         {
@@ -83,7 +104,6 @@ namespace MedCompanion.Services
                         else
                         {
                             // Inférer depuis le nom du dossier (format: Nom_Prenom)
-                            var dirName = Path.GetFileName(patientDir);
                             var parts = dirName.Split('_');
                             
                             if (parts.Length >= 2)
@@ -222,8 +242,25 @@ namespace MedCompanion.Services
                     Directory.CreateDirectory(yearDir);
                 }
 
-                // Écrire patient.json
-                var patientJsonPath = Path.Combine(patientDir, "patient.json");
+                // Écrire patient.json (utiliser PathService si disponible, sinon fallback ancien chemin)
+                string patientJsonPath;
+                if (_pathService != null)
+                {
+                    var nomComplet = $"{metadata.Prenom} {metadata.Nom}";
+                    patientJsonPath = _pathService.GetPatientJsonPath(nomComplet);
+                    // Créer le dossier info_patient si nécessaire
+                    var infoDir = _pathService.GetInfoPatientDirectory(nomComplet);
+                    if (!Directory.Exists(infoDir))
+                    {
+                        Directory.CreateDirectory(infoDir);
+                    }
+                }
+                else
+                {
+                    // Fallback : ancienne structure à la racine
+                    patientJsonPath = Path.Combine(patientDir, "patient.json");
+                }
+                
                 var json = JsonSerializer.Serialize(metadata, new JsonSerializerOptions
                 {
                     WriteIndented = true,
@@ -265,7 +302,24 @@ namespace MedCompanion.Services
             if (entry == null)
                 return null;
 
-            var patientJsonPath = Path.Combine(entry.DirectoryPath, "patient.json");
+            // Chercher d'abord dans le nouveau chemin info_patient/patient.json
+            string patientJsonPath;
+            if (_pathService != null)
+            {
+                var nomComplet = $"{entry.Prenom} {entry.Nom}";
+                patientJsonPath = _pathService.GetPatientJsonPath(nomComplet);
+                
+                // Si pas trouvé, fallback sur l'ancien chemin
+                if (!File.Exists(patientJsonPath))
+                {
+                    patientJsonPath = Path.Combine(entry.DirectoryPath, "patient.json");
+                }
+            }
+            else
+            {
+                // Fallback : ancienne structure à la racine
+                patientJsonPath = Path.Combine(entry.DirectoryPath, "patient.json");
+            }
             
             // Si le fichier patient.json existe, le charger
             if (File.Exists(patientJsonPath))

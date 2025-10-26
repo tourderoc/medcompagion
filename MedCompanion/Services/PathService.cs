@@ -123,6 +123,35 @@ namespace MedCompanion.Services
         }
 
         /// <summary>
+        /// Obtient le chemin du dossier des synthèses
+        /// Ex: Documents/MedCompanion/patients/DUPONT_Yanis/synthese
+        /// Note: La synthèse est transversale (couvre toutes les années), donc à la racine du patient
+        /// </summary>
+        public string GetSyntheseDirectory(string nomComplet)
+        {
+            return Path.Combine(GetPatientRootDirectory(nomComplet), "synthese");
+        }
+
+        /// <summary>
+        /// Obtient le chemin du dossier des informations administratives du patient
+        /// Ex: Documents/MedCompanion/patients/DUPONT_Yanis/info_patient
+        /// Note: Dossier pour les données administratives (patient.json, adresse, contacts, etc.)
+        /// </summary>
+        public string GetInfoPatientDirectory(string nomComplet)
+        {
+            return Path.Combine(GetPatientRootDirectory(nomComplet), "info_patient");
+        }
+
+        /// <summary>
+        /// Obtient le chemin complet du fichier patient.json
+        /// Ex: Documents/MedCompanion/patients/DUPONT_Yanis/info_patient/patient.json
+        /// </summary>
+        public string GetPatientJsonPath(string nomComplet)
+        {
+            return Path.Combine(GetInfoPatientDirectory(nomComplet), "patient.json");
+        }
+
+        /// <summary>
         /// Crée un répertoire s'il n'existe pas déjà
         /// </summary>
         public void EnsureDirectoryExists(string path)
@@ -159,6 +188,12 @@ namespace MedCompanion.Services
             EnsureDirectoryExists(Path.Combine(documentsDir, "radiologies"));
             EnsureDirectoryExists(Path.Combine(documentsDir, "analyses"));
             EnsureDirectoryExists(Path.Combine(documentsDir, "autres"));
+
+            // Créer le dossier de synthèse (à la racine du patient, pas dans l'année)
+            EnsureDirectoryExists(GetSyntheseDirectory(nomComplet));
+
+            // Créer le dossier info_patient (à la racine du patient)
+            EnsureDirectoryExists(GetInfoPatientDirectory(nomComplet));
         }
 
         /// <summary>
@@ -205,14 +240,6 @@ namespace MedCompanion.Services
             {
                 return new List<int>();
             }
-        }
-
-        /// <summary>
-        /// Obtient le chemin du fichier patient.json pour les métadonnées
-        /// </summary>
-        public string GetPatientMetadataPath(string nomComplet)
-        {
-            return Path.Combine(GetPatientYearDirectory(nomComplet), "patient.json");
         }
 
         /// <summary>
