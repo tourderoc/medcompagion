@@ -20,6 +20,7 @@ namespace MedCompanion;
 
 public partial class MainWindow : Window
 {
+    private readonly PathService _pathService;
     private readonly OpenAIService _openAIService;
     private readonly StorageService _storageService;
     private readonly ContextLoader _contextLoader;
@@ -152,8 +153,9 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         InitializeComponent();
         
         _settings = new AppSettings();
+        _pathService = new PathService();
         _openAIService = new OpenAIService();
-        _storageService = new StorageService();
+        _storageService = new StorageService(_pathService);
         _contextLoader = new ContextLoader(_storageService);
         _parsingService = new ParsingService();
         _patientIndex = new PatientIndexService();

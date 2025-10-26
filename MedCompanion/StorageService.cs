@@ -4,47 +4,26 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using MedCompanion.Models;
+using MedCompanion.Services;
 
 namespace MedCompanion
 {
     public class StorageService
     {
-        private readonly string _baseDirectory;
+        private readonly PathService _pathService;
 
-        public StorageService()
+        public StorageService(PathService pathService)
         {
-            var documentsPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-            _baseDirectory = Path.Combine(documentsPath, "MedCompanion", "patients");
+            _pathService = pathService;
         }
 
         /// <summary>
-        /// Normalise le nom complet pour créer un nom de dossier valide
-        /// Ex: "Yanis Dupont" -> "Dupont_Yanis"
-        /// </summary>
-        private string NormalizePatientName(string nomComplet)
-        {
-            var parts = nomComplet.Trim().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-            
-            if (parts.Length >= 2)
-            {
-                // Dernier mot = nom de famille, le reste = prénom
-                var prenom = string.Join("_", parts.Take(parts.Length - 1));
-                var nom = parts.Last();
-                return $"{nom}_{prenom}";
-            }
-            
-            // Si un seul mot, on l'utilise tel quel
-            return parts[0].Replace(" ", "_");
-        }
-
-        /// <summary>
-        /// Obtient le chemin du dossier pour un patient
+        /// Obtient le chemin du dossier pour un patient (pour compatibilité)
+        /// DEPRECATED: Utiliser PathService directement
         /// </summary>
         public string GetPatientDirectory(string nomComplet)
         {
-            var normalizedName = NormalizePatientName(nomComplet);
-            var year = DateTime.Now.Year.ToString();
-            return Path.Combine(_baseDirectory, normalizedName, year);
+            return _pathService.GetPatientYearDirectory(nomComplet);
         }
 
         /// <summary>
@@ -56,20 +35,19 @@ namespace MedCompanion
         {
             try
             {
-                var patientDir = GetPatientDirectory(nomComplet);
-                Directory.CreateDirectory(patientDir);
+                var notesDir = _pathService.GetNotesDirectory(nomComplet);
+                _pathService.EnsureDirectoryExists(notesDir);
 
                 var now = DateTime.Now;
-                var normalizedName = NormalizePatientName(nomComplet);
-                var baseFileName = $"{now:yyyy-MM-dd_HHmm}_{normalizedName}.md";
-                var filePath = Path.Combine(patientDir, baseFileName);
+                var baseFileName = $"{now:yyyy-MM-dd_HHmm}_note.md";
+                var filePath = Path.Combine(notesDir, baseFileName);
 
                 // Gérer les doublons avec suffixes -v2, -v3, etc.
                 int version = 2;
                 while (File.Exists(filePath))
                 {
                     var fileNameWithoutExt = Path.GetFileNameWithoutExtension(baseFileName);
-                    filePath = Path.Combine(patientDir, $"{fileNameWithoutExt}-v{version}.md");
+                    filePath = Path.Combine(notesDir, $"{fileNameWithoutExt}-v{version}.md");
                     version++;
                 }
 
@@ -229,14 +207,6 @@ namespace MedCompanion
 
         // ========== GESTION DES ÉCHANGES CHAT ==========
 
-        /// <summary>
-        /// Obtient le répertoire des échanges de chat pour un patient
-        /// </summary>
-        private string GetChatDirectory(string nomComplet)
-        {
-            var patientDir = GetPatientDirectory(nomComplet);
-            return Path.Combine(patientDir, "chat");
-        }
 
         /// <summary>
         /// Sauvegarde un échange de chat avec étiquette thématique
@@ -247,8 +217,8 @@ namespace MedCompanion
         {
             try
             {
-                var chatDir = GetChatDirectory(nomComplet);
-                Directory.CreateDirectory(chatDir);
+                var chatDir = _pathService.GetChatDirectory(nomComplet);
+                _pathService.EnsureDirectoryExists(chatDir);
 
                 // Nettoyer l'étiquette pour le nom de fichier
                 var etiquetteSafe = exchange.Etiquette?
@@ -289,7 +259,7 @@ namespace MedCompanion
             
             try
             {
-                var chatDir = GetChatDirectory(nomComplet);
+                var chatDir = _pathService.GetChatDirectory(nomComplet);
                 
                 if (!Directory.Exists(chatDir))
                     return exchanges;
@@ -331,7 +301,7 @@ namespace MedCompanion
         {
             try
             {
-                var chatDir = GetChatDirectory(nomComplet);
+                var chatDir = _pathService.GetChatDirectory(nomComplet);
                 
                 if (!Directory.Exists(chatDir))
                     return (false, "Dossier chat introuvable");
