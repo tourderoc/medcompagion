@@ -163,7 +163,7 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         _intentService = new IntentDetectionService();
         _templateExtractor = new TemplateExtractorService(_openAIService);
         _templateManager = new TemplateManagerService();
-        _attestationService = new AttestationService(_storageService, _letterService, _openAIService);
+        _attestationService = new AttestationService(_storageService, _pathService, _letterService, _openAIService);
         _formulaireService = new FormulaireAssistantService(_openAIService);
         _ordonnanceService = new OrdonnanceService(_letterService, _storageService);
         _synthesisService = new SynthesisService(_openAIService, _storageService, _contextLoader);

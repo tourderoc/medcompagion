@@ -16,14 +16,16 @@ namespace MedCompanion.Services
     {
         private readonly AppSettings _settings;
         private readonly StorageService _storageService;
+        private readonly PathService _pathService;
         private readonly LetterService _letterService;
         private readonly OpenAIService _openAIService;
         private readonly List<AttestationTemplate> _templates;
 
-        public AttestationService(StorageService storageService, LetterService letterService, OpenAIService openAIService)
+        public AttestationService(StorageService storageService, PathService pathService, LetterService letterService, OpenAIService openAIService)
         {
             _settings = new AppSettings();
             _storageService = storageService;
+            _pathService = pathService;
             _letterService = letterService;
             _openAIService = openAIService;
             _templates = InitializeTemplates();
@@ -319,10 +321,9 @@ Cette attestation est délivrée pour valoir ce que de droit."
         {
             try
             {
-                // Créer le dossier attestations DANS le dossier patient
-                var patientDir = _storageService.GetPatientDirectory(nomComplet);
-                var attestationsDir = Path.Combine(patientDir, "attestations");
-                Directory.CreateDirectory(attestationsDir);
+                // Créer le dossier attestations avec PathService
+                var attestationsDir = _pathService.GetAttestationsDirectory(nomComplet);
+                _pathService.EnsureDirectoryExists(attestationsDir);
 
                 // Générer le nom de fichier
                 var now = DateTime.Now;
@@ -510,8 +511,7 @@ Cette attestation est délivrée pour valoir ce que de droit.
 
             try
             {
-                var patientDir = _storageService.GetPatientDirectory(nomComplet);
-                var attestationsDir = Path.Combine(patientDir, "attestations");
+                var attestationsDir = _pathService.GetAttestationsDirectory(nomComplet);
 
                 if (!Directory.Exists(attestationsDir))
                     return result;
