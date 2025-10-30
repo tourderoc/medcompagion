@@ -1186,9 +1186,30 @@ private void OnNoteStatusChanged(object sender, string message)
             return;
         }
         
-        // Afficher l'échange dans le chat
-        AddChatMessage("📖 Vous (archivé)", exchange.Question, Colors.DarkBlue);
-        AddChatMessage("📖 IA (archivé)", exchange.Response, Colors.DarkGreen);
+        // NOUVEAU : Vérifier si l'échange est déjà affiché dans le chat
+        Border? existingBorder = null;
+        foreach (var child in ChatList.Children)
+        {
+            if (child is Border border && border.Tag is string borderId && borderId == exchange.Id)
+            {
+                existingBorder = border;
+                break;
+            }
+        }
+        
+        if (existingBorder != null)
+        {
+            // L'échange existe déjà → Scroll vers lui au lieu de le re-ajouter
+            existingBorder.BringIntoView();
+            
+            StatusTextBlock.Text = $"✓ Conversation déjà affichée - Scroll vers l'échange du {exchange.Timestamp:dd/MM/yyyy HH:mm}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
+            return;
+        }
+        
+        // L'échange n'existe pas encore → L'ajouter (une seule fois)
+        AddChatMessage("📖 Vous (archivé)", exchange.Question, Colors.DarkBlue, exchange.Id);
+        AddChatMessage("📖 IA (archivé)", exchange.Response, Colors.DarkGreen, exchange.Id);
         
         StatusTextBlock.Text = $"✓ Échange du {exchange.Timestamp:dd/MM/yyyy HH:mm} affiché";
         StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);

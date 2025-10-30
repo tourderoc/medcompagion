@@ -580,7 +580,7 @@ AttestationViewModel.CustomAttestationDialogRequested += (s, dialog) => {
    
     
 
-    private void AddChatMessage(string author, string message, Color color)
+    private void AddChatMessage(string author, string message, Color color, string? exchangeId = null)
     {
         // Vérification de sécurité
         if (ChatList == null || ChatScrollViewer == null)
@@ -652,6 +652,12 @@ AttestationViewModel.CustomAttestationDialogRequested += (s, dialog) => {
             BorderBrush = new SolidColorBrush(color),
             BorderThickness = new Thickness(2, 0, 0, 0)
         };
+        
+        // IMPORTANT: Stocker l'ID de l'échange dans le Tag du Border pour le retrouver plus tard
+        if (!string.IsNullOrEmpty(exchangeId))
+        {
+            border.Tag = exchangeId;
+        }
 
         ChatList.Children.Add(border);
         ChatScrollViewer.ScrollToEnd();
