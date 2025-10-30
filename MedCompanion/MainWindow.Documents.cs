@@ -1517,7 +1517,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var lettresDir = Path.Combine(_pathService.GetPatientRootDirectory(_selectedPatient.NomComplet), "Courriers");
+        var lettresDir = _pathService.GetCourriersDirectory(_selectedPatient.NomComplet);
         
         if (!Directory.Exists(lettresDir))
         {
@@ -1529,7 +1529,8 @@ public partial class MainWindow : Window
             .Select(f => new
             {
                 Date = File.GetLastWriteTime(f),
-                Nom = Path.GetFileNameWithoutExtension(f),
+                DateLabel = File.GetLastWriteTime(f).ToString("dd/MM/yyyy HH:mm"),
+                Preview = Path.GetFileNameWithoutExtension(f),
                 FilePath = f
             })
             .OrderByDescending(l => l.Date)
