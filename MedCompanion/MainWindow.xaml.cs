@@ -27,7 +27,6 @@ public partial class MainWindow : Window
     private readonly ParsingService _parsingService;
     private readonly PatientIndexService _patientIndex;
     private readonly LetterService _letterService;
-    private readonly IntentDetectionService _intentService;
     private readonly TemplateExtractorService _templateExtractor;
     private readonly TemplateManagerService _templateManager;
     private readonly AttestationService _attestationService;
@@ -44,7 +43,6 @@ public partial class MainWindow : Window
 
     
     private PatientIndexEntry? _selectedPatient;
-    private IntentDetectionResult? _currentSuggestion;
     
     private string? _currentEditingFilePath;
     
@@ -161,7 +159,6 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         _parsingService = new ParsingService();
         _patientIndex = new PatientIndexService(_pathService);
         _letterService = new LetterService(_openAIService, _contextLoader, _storageService);
-        _intentService = new IntentDetectionService();
         _templateExtractor = new TemplateExtractorService(_openAIService);
         _templateManager = new TemplateManagerService();
         _attestationService = new AttestationService(_storageService, _pathService, _letterService, _openAIService);

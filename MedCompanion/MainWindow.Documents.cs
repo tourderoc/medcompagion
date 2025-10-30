@@ -504,73 +504,8 @@ public partial class MainWindow : Window
     }
     private void ChatInput_TextChanged(object sender, TextChangedEventArgs e)
     {
-        var text = ChatInput.Text;
-        
-        // Détection uniquement si 8+ caractères ET patient sélectionné
-        if (text.Length >= 8 && _selectedPatient != null)
-        {
-            var result = _intentService.DetectIntent(text);
-            
-            // Si "courrier" est détecté → Ouvrir immédiatement le sélecteur
-            if (result.Type == IntentType.LetterRequest)
-            {
-                // Ouvrir le dialogue de sélection IMMÉDIATEMENT
-                OpenTemplateSelector();
-                
-                // Vider le champ de saisie pour éviter une nouvelle détection
-                ChatInput.Text = string.Empty;
-            }
-            else
-            {
-                HideSuggestionBanner();
-            }
-        }
-        else
-        {
-            HideSuggestionBanner();
-        }
-    }
-    
-    private void ShowSuggestionBanner(IntentDetectionResult result)
-    {
-        _currentSuggestion = result;
-        
-        // Vérifications de sécurité
-        if (SuggestionExplanation == null || SuggestionBanner == null)
-        {
-            System.Diagnostics.Debug.WriteLine("[WARNING] SuggestionExplanation or SuggestionBanner is null");
-            return;
-        }
-        
-        // Mettre à jour le texte d'explication
-        SuggestionExplanation.Text = result.ExplanationText;
-        
-        // Afficher la suggestion
-        SuggestionBanner.Visibility = Visibility.Visible;
-    }
-    
-    private void HideSuggestionBanner()
-    {
-        // Vérification de sécurité
-        if (SuggestionBanner == null)
-        {
-            System.Diagnostics.Debug.WriteLine("[WARNING] SuggestionBanner is null in HideSuggestionBanner");
-            _currentSuggestion = null;
-            return;
-        }
-        
-        SuggestionBanner.Visibility = Visibility.Collapsed;
-        _currentSuggestion = null;
-    }
-    
-    private void CloseSuggestionBtn_Click(object sender, RoutedEventArgs e)
-    {
-        HideSuggestionBanner();
-    }
-    
-    private void IgnoreSuggestionBtn_Click(object sender, RoutedEventArgs e)
-    {
-        HideSuggestionBanner();
+        // Fonction de détection automatique supprimée
+        // Le chat fonctionne normalement sans détection de mots-clés
     }
     
     /// <summary>
