@@ -43,8 +43,11 @@ namespace MedCompanion.Services
                         // ✨ MIGRATION AUTOMATIQUE : Rétrocompatibilité avec anciens fichiers
                         bool needsMigration = MigrateConfigIfNeeded(config);
                         
+                        // ✨ NOUVEAU : Ajouter les prompts manquants
+                        bool needsNewPrompts = AddMissingPrompts(config);
+                        
                         // Sauvegarder si migration effectuée
-                        if (needsMigration)
+                        if (needsMigration || needsNewPrompts)
                         {
                             try
                             {
@@ -96,6 +99,28 @@ namespace MedCompanion.Services
             }
             
             return migrated;
+        }
+        
+        /// <summary>
+        /// Ajoute les prompts manquants depuis la configuration par défaut
+        /// </summary>
+        private bool AddMissingPrompts(PromptsConfiguration config)
+        {
+            bool added = false;
+            var defaultConfig = CreateDefaultConfiguration();
+            
+            foreach (var kvp in defaultConfig.Prompts)
+            {
+                if (!config.Prompts.ContainsKey(kvp.Key))
+                {
+                    // Ajouter le prompt manquant
+                    config.Prompts[kvp.Key] = kvp.Value;
+                    added = true;
+                    System.Diagnostics.Debug.WriteLine($"[PromptConfigService] Prompt ajouté: {kvp.Key} - {kvp.Value.Name}");
+                }
+            }
+            
+            return added;
         }
         
         /// <summary>
