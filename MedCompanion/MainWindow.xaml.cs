@@ -594,27 +594,29 @@ AttestationViewModel.CustomAttestationDialogRequested += (s, dialog) => {
         messageGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         messageGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         
-        var messageBlock = new TextBlock
+        // Créer un TextBox éditable au lieu d'un TextBlock
+        var messageBox = new TextBox
         {
             TextWrapping = TextWrapping.Wrap,
             Padding = new Thickness(8),
-            FontFamily = new FontFamily("Segoe UI Emoji, Segoe UI, Arial") // Meilleur support emojis
+            FontFamily = new FontFamily("Segoe UI Emoji, Segoe UI, Arial"),
+            IsReadOnly = false, // ÉDITABLE
+            AcceptsReturn = true, // Permet les retours à la ligne
+            BorderThickness = new Thickness(0),
+            Background = new SolidColorBrush(Colors.Transparent),
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            FontSize = 12
         };
 
-        // En-tête (auteur)
-        var headerRun = new Run($"{author}\n")
-        {
-            FontWeight = FontWeights.Bold,
-            Foreground = new SolidColorBrush(color),
-            FontSize = 11
-        };
-        messageBlock.Inlines.Add(headerRun);
-
-        // Contenu du message avec parsing Markdown
-        ParseMarkdownToInlines(message, messageBlock, Colors.Black);
+        // Construire le texte complet avec en-tête et message
+        var fullText = $"{author}\n{message}";
+        messageBox.Text = fullText;
         
-        Grid.SetColumn(messageBlock, 0);
-        messageGrid.Children.Add(messageBlock);
+        // Stocker l'auteur et la couleur dans le Tag pour formatage ultérieur si nécessaire
+        messageBox.Tag = new { Author = author, Color = color };
+        
+        Grid.SetColumn(messageBox, 0);
+        messageGrid.Children.Add(messageBox);
         
         // Ajouter bouton "💾" seulement pour les messages IA
         if (author == "IA" && _chatHistory.Count > 0)

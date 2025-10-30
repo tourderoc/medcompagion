@@ -1096,6 +1096,44 @@ private void OnNoteStatusChanged(object sender, string message)
 
         var exchange = _chatHistory[exchangeIndex];
 
+        // NOUVEAU : Récupérer le texte modifié depuis le TextBox affiché
+        try
+        {
+            // Remonter dans l'arbre visuel pour trouver le Grid parent
+            var parent = VisualTreeHelper.GetParent(button);
+            while (parent != null && parent is not Grid)
+            {
+                parent = VisualTreeHelper.GetParent(parent);
+            }
+
+            if (parent is Grid messageGrid)
+            {
+                // Trouver le TextBox dans le Grid (colonne 0)
+                foreach (var child in messageGrid.Children)
+                {
+                    if (child is TextBox messageBox)
+                    {
+                        // Récupérer le texte modifié
+                        var modifiedText = messageBox.Text;
+                        
+                        // Séparer l'en-tête (première ligne) du contenu
+                        var lines = modifiedText.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                        if (lines.Length > 1)
+                        {
+                            // Mettre à jour la réponse avec le texte modifié (sans la première ligne qui est l'en-tête)
+                            exchange.Response = string.Join("\n", lines.Skip(1));
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[SaveExchange] Erreur récupération texte modifié: {ex.Message}");
+            // En cas d'erreur, on garde le texte original
+        }
+
         // Ouvrir le dialog pour saisir l'étiquette
         var dialog = new SaveChatDialog();
         dialog.Owner = this;
@@ -1104,7 +1142,7 @@ private void OnNoteStatusChanged(object sender, string message)
         {
             exchange.Etiquette = dialog.Etiquette;
 
-            // Sauvegarder l'échange
+            // Sauvegarder l'échange (avec le texte potentiellement modifié)
             var (success, message, filePath) = _storageService.SaveChatExchange(_selectedPatient.NomComplet, exchange);
 
             if (success)
