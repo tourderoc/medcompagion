@@ -167,7 +167,8 @@ namespace MedCompanion
 
             try
             {
-                var systemPrompt = customSystemPrompt ?? BuildSystemPrompt();
+                // Utiliser le prompt chat spécifique au lieu du système global
+                var systemPrompt = customSystemPrompt ?? _promptConfig.GetActivePrompt("chat_interaction");
 
                 // Construire la liste des messages avec historique
                 var messagesList = new List<object>

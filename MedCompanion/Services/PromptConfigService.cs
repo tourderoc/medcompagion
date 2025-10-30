@@ -149,6 +149,23 @@ Note brute:
                 IsCustomActive = false
             };
             
+            // PROMPT CHAT INTERACTION
+            var chatInteractionPrompt = @"Réponses et style :
+- Concis et direct, sans fioritures
+- Utilise des listes à puces pour structurer
+- Vocabulaire professionnel mais accessible";
+            
+            config.Prompts["chat_interaction"] = new PromptConfig
+            {
+                Id = "chat_interaction",
+                Name = "Chat - Interaction assistant",
+                Description = "Prompt spécifique pour les réponses dans le chat IA",
+                Module = "Chat",
+                OriginalPrompt = chatInteractionPrompt,
+                DefaultPrompt = chatInteractionPrompt,
+                IsCustomActive = false
+            };
+            
             // PROMPT GÉNÉRATION COURRIERS - CONTEXTE
             var letterWithContextPrompt = @"CONTEXTE (extraits)
 ----
