@@ -14,7 +14,9 @@ namespace MedCompanion.Dialogs
             try
             {
                 var promptService = new PromptConfigService();
-                var viewModel = new PromptsAnalysisViewModel(promptService);
+                var openAIService = new OpenAIService();
+                var reformulationService = new PromptReformulationService(openAIService);
+                var viewModel = new PromptsAnalysisViewModel(promptService, reformulationService);
                 
                 // Connecter l'événement RequestClose pour fermer la fenêtre
                 viewModel.RequestClose += () => Close();

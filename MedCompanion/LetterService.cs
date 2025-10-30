@@ -23,6 +23,7 @@ namespace MedCompanion
         private readonly ContextLoader _contextLoader;
         private readonly StorageService _storageService;
         private readonly AppSettings _settings;
+        private readonly PromptConfigService _promptConfig;
 
         public LetterService(OpenAIService openAIService, ContextLoader contextLoader, StorageService storageService)
         {
@@ -30,6 +31,7 @@ namespace MedCompanion
             _contextLoader = contextLoader;
             _storageService = storageService;
             _settings = new AppSettings();
+            _promptConfig = new PromptConfigService();
             
             // Configure QuestPDF License
             QuestPDF.Settings.License = LicenseType.Community;
@@ -736,56 +738,18 @@ Renvoie un JSON avec cette structure exacte:
                 // Détecter si c'est une Feuille de route pour adapter le style
                 bool isFeuilleRoute = templateName.Contains("Feuille de route", StringComparison.OrdinalIgnoreCase);
                 
-                var systemPrompt = isFeuilleRoute 
-                    ? $@"Tu es l'assistant du {medecin}, pédopsychiatre.
-Tu rédiges un document chaleureux et bienveillant DESTINÉ AUX PARENTS.
-- Ton : empathique, pratique, non médical, rassurant
-- Tu t'adresses AUX PARENTS mais parles DE L'ENFANT en 3ᵉ personne (il/elle, l'enfant)
-- Style : guidance parentale simple et concrète, pas de jargon clinique"
-                    : $@"Tu es l'assistant du {medecin}, pédopsychiatre.
-- L'UTILISATEUR est le clinicien. Tu rédiges EN PREMIÈRE PERSONNE au nom du {medecin}.
-- Pour le patient/enfant: toujours 3ᵉ personne (il/elle, l'enfant, le patient).
-- INTERDITS: jamais ""votre enfant"", ""mon fils"", ""pour mon fils"". Toujours 3ᵉ personne.
-- Style: professionnel, concis, respectueux.";
-
-                var userPrompt = hasContext
-                    ? $@"CONTEXTE PATIENT (extraits récents)
-----
-{contextText}
-{additionalContext}
-TYPE DE COURRIER
-----
-{templateName}
-
-MODÈLE DE RÉFÉRENCE
-----
-{templateMarkdown}
-
-CONSIGNE
-----
-Rédige en 12–15 lignes maximum, ton professionnel.
-- Adapte les aménagements/recommandations au motif principal visible dans les notes (TDAH, phobie scolaire, anxiété, troubles des apprentissages, etc.)
-- **UTILISE les informations complémentaires fournies** (école, destinataire, etc.) pour personnaliser le courrier
-- Format Markdown avec titre (# Objet : ...) et corps uniquement
-- NE PAS inclure d'en-tête, date, signature, pied de page (gérés automatiquement)
-- Personnalise selon le contexte patient (âge, scolarité, problématiques)
-- ⚠️ IMPORTANT : Sois concis, évite toute redondance"
-                    : $@"{additionalContext}
-TYPE DE COURRIER
-----
-{templateName}
-
-MODÈLE DE RÉFÉRENCE
-----
-{templateMarkdown}
-
-CONSIGNE
-----
-Rédige en 12–15 lignes maximum, ton professionnel.
-- **UTILISE les informations complémentaires fournies** (école, destinataire, etc.) pour personnaliser le courrier
-- Format Markdown avec titre (# Objet : ...) et corps uniquement
-- NE PAS inclure d'en-tête, date, signature, pied de page (gérés automatiquement)
-- ⚠️ IMPORTANT : Sois concis, évite toute redondance";
+                // Récupérer le prompt système depuis la configuration
+                var systemPromptTemplate = _promptConfig.GetActivePrompt("system_global");
+                var systemPrompt = systemPromptTemplate.Replace("{{Medecin}}", medecin);
+                
+                // Récupérer le prompt d'adaptation de template depuis la configuration
+                var userPromptTemplate = _promptConfig.GetActivePrompt("template_adaptation");
+                
+                // Remplacer les variables
+                var userPrompt = userPromptTemplate
+                    .Replace("{{Contexte}}", hasContext ? contextText + additionalContext.ToString() : additionalContext.ToString())
+                    .Replace("{{Template_Name}}", templateName)
+                    .Replace("{{Template_Markdown}}", templateMarkdown);
 
                 var (success, result) = await _openAIService.ChatAvecContexteAsync(string.Empty, userPrompt, null, systemPrompt);
 
@@ -1015,76 +979,19 @@ Rédige en 12–15 lignes maximum, ton professionnel.
                 var (hasContext, contextText, _) = _contextLoader.GetContextBundle(nomComplet, null);
 
                 var medecin = _settings.Medecin;
-                var ville = _settings.Ville;
                 
-                var systemPrompt = $@"Tu es l'assistant du {medecin}, pédopsychiatre.
-- L'UTILISATEUR est le clinicien. Tu rédiges EN PREMIÈRE PERSONNE au nom du {medecin}.
-- Pour le patient/enfant: toujours 3ᵉ personne (il/elle, l'enfant, le patient).
-- INTERDITS: jamais ""votre enfant"", ""mon fils"", ""pour mon fils"". Toujours 3ᵉ personne.
-- Style: professionnel, concis, respectueux.";
-
-                var userPrompt = hasContext
-                    ? $@"CONTEXTE (extraits)
-----
-{contextText}
-
-DEMANDE
-----
-{userRequest}
-
-STRUCTURE OBLIGATOIRE
-----
-À l'attention de : {{{{Destinataire}}}}
-École : {{{{Ecole}}}}
-Classe : {{{{Classe}}}}
-
-# Objet : [Titre descriptif du courrier]
-
-[Corps du courrier]
-
-⚠️ RÈGLE ABSOLUE pour École et Classe :
-→ Si EXPLICITEMENT mentionnés dans le CONTEXTE : Remplace par la valeur EXACTE trouvée
-   Exemples contexte → remplacement :
-   • ""scolarisé au collège Victor Hugo"" → École : Collège Victor Hugo
-   • ""élève de 6ème A"" → Classe : 6ème A  
-   • ""en CP à l'école Jules Ferry"" → École : École Jules Ferry + Classe : CP
-→ Si NON trouvés dans le contexte : Laisse {{{{Ecole}}}} et {{{{Classe}}}} EXACTEMENT tels quels
-
-CONTRAINTES DE STYLE
-----
-- **EN-TÊTE** : TOUJOURS inclure les 3 lignes d'en-tête (À l'attention, École, Classe)
-- **Extraction intelligente** : Cherche École/Classe dans le contexte avant de laisser placeholders
-- **Objet** : Titre (# en Markdown) court et descriptif. Ex: ""# Objet : Suivi de la situation de [Prénom]"", ""# Objet : Demande d'aménagements"", etc.
-- **Corps** : Longueur adaptée à la complexité du cas (pas de limitation stricte). Développe selon les besoins.
-- **Ton** : Professionnel, clair, bienveillant. Pas de ""je soussigné"" mais un style naturel de courrier médical.
-- **Style scolaire** : Si école/collège/lycée mentionné → adapter le langage au contexte éducatif
-- ⚠️ **IMPORTANT** : Ne jamais répéter la même information. Sois précis et évite toute redondance.
-- **Exclusions** : NE PAS inclure de date ni de signature (ajoutées automatiquement à l'export)
-- **Format** : Markdown avec en-tête, titre et paragraphes"
-                    : $@"DEMANDE
-----
-{userRequest}
-
-STRUCTURE OBLIGATOIRE
-----
-À l'attention de : {{{{Destinataire}}}}
-École : {{{{Ecole}}}}
-Classe : {{{{Classe}}}}
-
-# Objet : [Titre descriptif du courrier]
-
-[Corps du courrier]
-
-CONTRAINTES DE STYLE
-----
-- **EN-TÊTE** : TOUJOURS inclure les 3 lignes d'en-tête avec les placeholders {{{{Destinataire}}}}, {{{{Ecole}}}}, {{{{Classe}}}} exactement comme indiqué ci-dessus
-- **Objet** : Titre (# en Markdown) court et descriptif
-- **Corps** : Longueur adaptée à la complexité (pas de limitation). Style professionnel naturel.
-- **Ton** : Clair, bienveillant. Pas de ""je soussigné"" mais un style de courrier médical naturel.
-- ⚠️ **IMPORTANT** : Sois précis, évite toute redondance
-- **Exclusions** : NE PAS inclure de date ni de signature
-- **Format** : Markdown avec en-tête, titre et paragraphes
-- **Note** : Contexte patient limité, utilise les placeholders pour les infos manquantes";
+                // Récupérer le prompt système depuis la configuration
+                var systemPromptTemplate = _promptConfig.GetActivePrompt("system_global");
+                var systemPrompt = systemPromptTemplate.Replace("{{Medecin}}", medecin);
+                
+                // Récupérer le prompt de génération de courrier depuis la configuration
+                var promptId = hasContext ? "letter_generation_with_context" : "letter_generation_no_context";
+                var userPromptTemplate = _promptConfig.GetActivePrompt(promptId);
+                
+                // Remplacer les variables
+                var userPrompt = userPromptTemplate
+                    .Replace("{{Contexte}}", contextText)
+                    .Replace("{{User_Request}}", userRequest);
 
                 var (success, result) = await _openAIService.ChatAvecContexteAsync(string.Empty, userPrompt, null, systemPrompt);
 

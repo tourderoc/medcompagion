@@ -16,6 +16,7 @@ namespace MedCompanion.ViewModels
     {
         private readonly StorageService _storageService;
         private readonly OpenAIService _openAIService;
+        private PatientIndexService? _patientIndexService;
         private string? _currentPatientName;
         private string? _currentEditingFilePath;
 
@@ -140,6 +141,8 @@ namespace MedCompanion.ViewModels
 
         public event EventHandler<string>? StatusMessageChanged;
         public event EventHandler? NotesListRefreshRequested;
+        public event EventHandler? NoteSaved;
+        public event EventHandler? PatientListRefreshRequested; // Nouveau: pour rafraîchir liste patients
 
         // ===== CONSTRUCTEUR =====
 
@@ -185,6 +188,7 @@ namespace MedCompanion.ViewModels
         public void LoadNotes(string patientName, PatientIndexService patientIndex)
         {
             _currentPatientName = patientName;
+            _patientIndexService = patientIndex; // STOCKER la référence pour usage futur
 
             try
             {
@@ -194,17 +198,19 @@ namespace MedCompanion.ViewModels
 
                 if (patient == null)
                 {
-                    Notes.Clear();
+                    Notes = new ObservableCollection<NoteItem>();
                     return;
                 }
 
-                // Récupérer les notes
+                // Récupérer les notes depuis le disque
                 var notes = patientIndex.GetPatientNotes(patient.Id);
 
-                Notes.Clear();
+                // IMPORTANT: Créer une NOUVELLE ObservableCollection pour forcer la mise à jour de l'UI
+                // Simple Clear()/Add() ne suffit pas toujours à rafraîchir l'affichage
+                var newNotes = new ObservableCollection<NoteItem>();
                 foreach (var note in notes)
                 {
-                    Notes.Add(new NoteItem
+                    newNotes.Add(new NoteItem
                     {
                         FilePath = note.filePath,
                         Date = note.date,
@@ -212,6 +218,9 @@ namespace MedCompanion.ViewModels
                         Preview = note.preview
                     });
                 }
+                
+                // Remplacer la collection entière (déclenche PropertyChanged)
+                Notes = newNotes;
             }
             catch (Exception ex)
             {
@@ -421,8 +430,17 @@ namespace MedCompanion.ViewModels
                     // Déclencher événement pour forcer MainWindow à vider le RichTextBox
                     NoteClearedAfterSave?.Invoke(this, EventArgs.Empty);
 
-                    // Recharger liste
-                    NotesListRefreshRequested?.Invoke(this, EventArgs.Empty);
+                    // ✅ APPEL DIRECT au lieu d'événement : rafraîchir la liste IMMÉDIATEMENT
+                    if (_patientIndexService != null && !string.IsNullOrEmpty(_currentPatientName))
+                    {
+                        LoadNotes(_currentPatientName, _patientIndexService);
+                    }
+                    
+                    // Notifier que la note a été sauvegardée (pour rafraîchir l'interface courriers)
+                    NoteSaved?.Invoke(this, EventArgs.Empty);
+                    
+                    // ✅ NOUVEAU : Rafraîchir la liste des PATIENTS pour mettre à jour la colonne "Dernière note"
+                    PatientListRefreshRequested?.Invoke(this, EventArgs.Empty);
                 }
                 else
                 {
@@ -513,12 +531,13 @@ namespace MedCompanion.ViewModels
 
                 if (success)
                 {
-                    // Reset automatique après sauvegarde
+                    // Reset automatique après suppression - Retour à l'état initial
                     RawNoteText = string.Empty;
                     StructuredNoteDocument = new FlowDocument();
                     IsStructuredNoteReadOnly = true;
                     IsModifierButtonVisible = false;
                     IsSupprimerButtonVisible = false;
+                    IsAnnulerButtonVisible = false;  // ✅ CORRECTION: Masquer le bouton Annuler
                     IsSauvegarderButtonEnabled = false;
                     IsSauvegarderButtonVisible = false;
                     IsStructurerButtonVisible = true;

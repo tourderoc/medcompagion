@@ -440,8 +440,9 @@ Crée une synthèse structurée avec:
         {
             try
             {
+                // CORRECTION: Utiliser PathService et renommer en syntheses_documents
                 var documentsPath = _pathService.GetDocumentsDirectory(nomComplet);
-                var synthesisFolder = Path.Combine(documentsPath, "syntheses");
+                var synthesisFolder = Path.Combine(documentsPath, "syntheses_documents");
                 
                 if (!Directory.Exists(synthesisFolder))
                     return (false, null);
@@ -534,19 +535,26 @@ Crée une synthèse structurée avec:
         }
         
         /// <summary>
-        /// Supprime un document (fichier physique + entrée dans l'index)
+        /// Supprime un document (fichier physique + entrée dans l'index + synthèse associée)
         /// </summary>
         public async Task<(bool success, string message)> DeleteDocumentAsync(PatientDocument document, string nomComplet)
         {
             try
             {
-                // 1. Supprimer le fichier physique
+                // 1. Vérifier et supprimer la synthèse associée si elle existe
+                var (synthesisExists, synthesisPath) = GetExistingSynthesis(document, nomComplet);
+                if (synthesisExists && !string.IsNullOrEmpty(synthesisPath) && File.Exists(synthesisPath))
+                {
+                    File.Delete(synthesisPath);
+                }
+                
+                // 2. Supprimer le fichier physique du document
                 if (File.Exists(document.FilePath))
                 {
                     File.Delete(document.FilePath);
                 }
                 
-                // 2. Mettre à jour l'index JSON
+                // 3. Mettre à jour l'index JSON
                 var documentsPath = _pathService.GetDocumentsDirectory(nomComplet);
                 var indexPath = Path.Combine(documentsPath, IndexFileName);
                 

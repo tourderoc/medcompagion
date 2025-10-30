@@ -362,6 +362,8 @@
                                   CanUserResizeRows="False"
                                   CanUserSortColumns="False"
                                   SelectionMode="Single"
+                                  AlternationCount="2"
+                                  PreviewMouseLeftButtonDown="PatientsDataGrid_PreviewMouseLeftButtonDown"
                                   SelectionChanged="PatientsDataGrid_SelectionChanged"
                                   MouseDoubleClick="PatientsDataGrid_MouseDoubleClick">
                             
@@ -378,12 +380,47 @@
                             <DataGrid.RowStyle>
                                 <Style TargetType="DataGridRow">
                                     <Setter Property="Background" Value="White"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="DataGridRow">
+                                                <Border x:Name="DGR_Border"
+                                                        Background="{TemplateBinding Background}"
+                                                        BorderBrush="#F0F0F0"
+                                                        BorderThickness="0,0,0,1"
+                                                        SnapsToDevicePixels="True">
+                                                    <SelectiveScrollingGrid>
+                                                        <SelectiveScrollingGrid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </SelectiveScrollingGrid.ColumnDefinitions>
+                                                        <SelectiveScrollingGrid.RowDefinitions>
+                                                            <RowDefinition Height="*"/>
+                                                            <RowDefinition Height="Auto"/>
+                                                        </SelectiveScrollingGrid.RowDefinitions>
+                                                        <DataGridCellsPresenter Grid.Column="1"
+                                                                                ItemsPanel="{TemplateBinding ItemsPanel}"
+                                                                                SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+                                                        <DataGridDetailsPresenter Grid.Column="1" Grid.Row="1"
+                                                                                  Visibility="{TemplateBinding DetailsVisibility}"
+                                                                                  SelectiveScrollingGrid.SelectiveScrollingOrientation="{Binding AreRowDetailsFrozen, ConverterParameter={x:Static SelectiveScrollingOrientation.Vertical}, Converter={x:Static DataGrid.RowDetailsScrollingConverter}, RelativeSource={RelativeSource AncestorType={x:Type DataGrid}}}"/>
+                                                        <DataGridRowHeader Grid.RowSpan="2" SelectiveScrollingGrid.SelectiveScrollingOrientation="Vertical" Visibility="{Binding HeadersVisibility, ConverterParameter={x:Static DataGridHeadersVisibility.Row}, Converter={x:Static DataGrid.HeadersVisibilityConverter}, RelativeSource={RelativeSource AncestorType={x:Type DataGrid}}}"/>
+                                                    </SelectiveScrollingGrid>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
                                     <Style.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter Property="Background" Value="#ECF0F1"/>
+                                        <!-- Lignes impaires en bleu clair -->
+                                        <Trigger Property="AlternationIndex" Value="1">
+                                            <Setter Property="Background" Value="#F0F7FF"/>
                                         </Trigger>
-                                        <Trigger Property="IsSelected" Value="True">
+                                        <!-- Survol avec transition -->
+                                        <Trigger Property="IsMouseOver" Value="True">
                                             <Setter Property="Background" Value="#E3F2FD"/>
+                                        </Trigger>
+                                        <!-- Sélection -->
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter Property="Background" Value="#BBDEFB"/>
                                         </Trigger>
                                     </Style.Triggers>
                                 </Style>
@@ -391,9 +428,11 @@
                             
                             <DataGrid.CellStyle>
                                 <Style TargetType="DataGridCell">
+                                    <Setter Property="Background" Value="Transparent"/>
                                     <Setter Property="BorderThickness" Value="0"/>
-                                    <Setter Property="Padding" Value="8,0"/>
+                                    <Setter Property="Padding" Value="4,8"/>
                                     <Setter Property="VerticalAlignment" Value="Center"/>
+                                    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
                                     <Style.Triggers>
                                         <Trigger Property="IsSelected" Value="True">
                                             <Setter Property="Background" Value="Transparent"/>
@@ -1677,6 +1716,8 @@
                                     <Border Grid.Row="1" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="6" MaxHeight="150">
                                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                                             <ListBox x:Name="AttestationsList"
+                                                     ItemsSource="{Binding AttestationViewModel.Attestations}"
+                                                     SelectedItem="{Binding AttestationViewModel.SelectedAttestation, Mode=TwoWay}"
                                                      BorderThickness="0"
                                                      Background="Transparent"
                                                      ScrollViewer.VerticalScrollBarVisibility="Disabled"

@@ -360,5 +360,199 @@ Extraire la gestion des ordonnances dans un ViewModel dédié
 
 ---
 
-**Dernière mise à jour** : 26/10/2025 08:58  
+---
+
+## ⚠️ DÉCISION STRATÉGIQUE - 27/10/2025 21:45
+
+### 🛑 Migration MVVM ARRÊTÉE à 57%
+
+**Décision** : Ne PAS continuer la migration MVVM complète
+
+**Raisons** :
+1. **Fonctionnalités critiques déjà migrées** (57%)
+   - ✅ PatientSearchViewModel (~200 lignes)
+   - ✅ NoteViewModel (~550 lignes)
+   - ✅ OrdonnanceViewModel (~290 lignes)
+   - ✅ **AttestationViewModel (~670 lignes)** ← Découverte : déjà fait !
+   
+2. **Application stable et fonctionnelle**
+   - Code hybride = OK
+   - Pas de bugs
+   - Utilisable quotidiennement
+
+3. **ROI faible pour continuer**
+   - Reste à faire : LetterVM, ChatVM, DocumentVM (~10-15h)
+   - Bénéfice : Cosmétique (code plus propre)
+   - Risque : Bugs potentiels
+
+**Conclusion** : "If it ain't broke, don't fix it" ✅
+
+---
+
+## 🎯 NOUVELLE STRATÉGIE : Partial Classes
+
+### Objectif
+Découper MainWindow.xaml.cs (5473 lignes → 9 fichiers)
+
+### Structure Cible
+```
+MainWindow.xaml.cs           (~600 lignes - Core)
+MainWindow.Patient.cs        (~700 lignes) ✅ FAIT
+MainWindow.Documents.cs      (~600 lignes) ⏳ PROCHAIN
+MainWindow.Notes.cs          (~800 lignes)
+MainWindow.Courriers.cs      (~900 lignes)
+MainWindow.Chat.cs           (~700 lignes)
+MainWindow.Attestations.cs   (~500 lignes)
+MainWindow.Ordonnances.cs    (~400 lignes)
+MainWindow.Formulaires.cs    (~400 lignes)
+```
+
+### Progression Découpage
+
+| Fichier | Statut | Lignes | Priorité |
+|---------|--------|--------|----------|
+| MainWindow.xaml.cs | Original | ~4700 | - |
+| ✅ MainWindow.Patient.cs | **TERMINÉ** | ~700 | Haute |
+| ⏳ MainWindow.Documents.cs | À faire | ~600 | **Prochaine** |
+| ⏳ MainWindow.Notes.cs | À faire | ~800 | Haute |
+| ⏳ MainWindow.Attestations.cs | À faire | ~500 | Haute |
+| ⏳ MainWindow.Courriers.cs | À faire | ~900 | Moyenne |
+| ⏳ MainWindow.Chat.cs | À faire | ~700 | Moyenne |
+| ⏳ MainWindow.Ordonnances.cs | À faire | ~400 | Basse |
+| ⏳ MainWindow.Formulaires.cs | À faire | ~400 | Basse |
+
+### Estimation
+- **Temps total** : 7-9 heures
+- **Par fichier** : 30-45 min
+- **Bénéfice** : Code organisé, maintenable
+
+---
+
+## 🤖 NOUVEAU : Système Gestion Prompts IA - 27/10/2025
+
+### Vue d'ensemble
+Système professionnel de gestion des prompts avec assistant IA intégré
+
+### Composants Créés
+
+#### 1. PromptReformulationService
+**Fichier** : `MedCompanion/Services/PromptReformulationService.cs`
+
+**Fonctionnalités** :
+- Reformulation intelligente via OpenAI
+- Conservation des placeholders {{Variables}}
+- Prompt système spécialisé en prompt engineering médical
+- Gestion des erreurs et timeout
+
+**Méthode principale** :
+```csharp
+public async Task<(bool success, string reformulated, string? error)> 
+    ReformulatePromptAsync(string currentPrompt, string userRequest)
+```
+
+#### 2. Architecture 3 Niveaux
+
+**Structure hiérarchique** :
+```
+🏭 ORIGINAL (jamais modifié)
+   └─ Version d'usine préservée
+   
+📄 DEFAULT (peut évoluer)
+   └─ Version de référence active
+   
+✏️ CUSTOM (expérimentations)
+   └─ Tests et améliorations
+```
+
+**Modèle enrichi** :
+```csharp
+public class PromptConfig
+{
+    public string OriginalPrompt { get; set; }  // ← NOUVEAU
+    public string DefaultPrompt { get; set; }
+    public string? CustomPrompt { get; set; }
+    public bool IsCustomActive { get; set; }
+}
+```
+
+#### 3. Workflow Amélioration Continue
+
+**Cycle complet** :
+1. **Reformuler** → Assistant IA part du DEFAULT
+2. **Tester** → Sauvegarder comme CUSTOM + Activer
+3. **Valider** → Vérifier les résultats
+4. **Promouvoir** → CUSTOM devient nouveau DEFAULT (bouton ⬆️)
+5. **Sécurité** → Retour ORIGINAL possible (bouton 🏭)
+
+**Commandes ajoutées** :
+- `ReformulateCommand` - Reformulation IA
+- `PromoteCommand` - Promotion validée
+- `RestoreOriginalCommand` - Reset usine
+
+#### 4. Migration Automatique
+
+**Protection rétrocompatibilité** :
+```csharp
+private bool MigrateConfigIfNeeded(PromptsConfiguration config)
+{
+    foreach (var prompt in config.Prompts.Values)
+    {
+        if (string.IsNullOrEmpty(prompt.OriginalPrompt))
+        {
+            prompt.OriginalPrompt = prompt.DefaultPrompt;
+            // Migration auto transparente
+        }
+    }
+}
+```
+
+#### 5. Interface Utilisateur
+
+**Nouvel onglet "💡 Assistant IA"** :
+- Zone de texte pour demande de modification
+- Exemples de demandes
+- Bouton "🔄 Reformuler avec IA"
+- Indicateur de progression
+- Confirmation avant remplacement
+
+**Boutons ajoutés** :
+- **💾 Sauvegarder** (vert)
+- **✓ Activer** (bleu)
+- **⬆️ Promouvoir** (violet) ← NOUVEAU
+- **↺ Restaurer défaut** (jaune)
+- **🏭 Original** (rouge) ← NOUVEAU
+
+### Fichiers Créés/Modifiés
+
+**Créés** :
+- `MedCompanion/Services/PromptReformulationService.cs` (nouveau)
+
+**Modifiés** :
+- `MedCompanion/Models/PromptConfig.cs` (ajout OriginalPrompt)
+- `MedCompanion/Services/PromptConfigService.cs` (migration auto + méthodes)
+- `MedCompanion/ViewModels/PromptsAnalysisViewModel.cs` (nouvelles commandes)
+- `MedCompanion/Dialogs/PromptsAnalysisDialog.xaml` (nouvel onglet + boutons)
+- `MedCompanion/Dialogs/PromptsAnalysisDialog.xaml.cs` (injection services)
+
+### Résultat
+
+**Système professionnel complet** :
+- ✅ Reformulation IA guidée
+- ✅ Amélioration continue validée
+- ✅ Protection version d'origine
+- ✅ Migration automatique
+- ✅ UX intuitive
+
+**Phase 2 (Bibliothèque) reportée** : Phase 1 suffisante pour l'instant
+
+### Durée Développement
+- **Total** : ~4 heures
+- **Service** : 1h
+- **Architecture 3 niveaux** : 1h
+- **ViewModel** : 1h
+- **UI** : 1h
+
+---
+
+**Dernière mise à jour** : 27/10/2025 21:50  
 **Maintenu par** : Migration MVVM Progressive

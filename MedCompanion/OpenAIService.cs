@@ -38,6 +38,9 @@ namespace MedCompanion
             var medecin = _settings.Medecin;
             var ville = _settings.Ville;
 
+            // IMPORTANT : Recharger la configuration pour prendre en compte les modifications récentes
+            _promptConfig.ReloadConfig();
+            
             // Récupérer le prompt depuis la configuration
             var promptTemplate = _promptConfig.GetActivePrompt("system_global");
             
@@ -79,10 +82,14 @@ namespace MedCompanion
                     ? "" 
                     : $"\n\nIMPORTANT: Aucune date de consultation n'est mentionnée dans la note brute. Utilise automatiquement la date d'aujourd'hui ({DateTime.Now:dd/MM/yyyy}) comme date de l'entretien dans le compte-rendu.";
                 
-                var userPrompt = $@"Patient: {nomComplet}
-Tâche: Structure la note suivante en un compte-rendu clinique clair (titres et puces si utile).{dateInstruction}
-Note brute:
-{noteBrute}";
+                // Récupérer le prompt depuis la configuration
+                var promptTemplate = _promptConfig.GetActivePrompt("note_structuration");
+                
+                // Remplacer les variables
+                var userPrompt = promptTemplate
+                    .Replace("{{Nom_Complet}}", nomComplet)
+                    .Replace("{{Date_Instruction}}", dateInstruction)
+                    .Replace("{{Note_Brute}}", noteBrute);
 
                 var requestBody = new
                 {

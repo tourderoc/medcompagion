@@ -3,7 +3,10 @@ using System.Collections.Generic;
 namespace MedCompanion.Models
 {
     /// <summary>
-    /// Configuration d'un prompt (version par défaut + version personnalisée)
+    /// Configuration d'un prompt (3 niveaux : Original/Default/Custom)
+    /// - Original : Version d'usine, jamais modifiée (restauration possible)
+    /// - Default : Version de référence (peut évoluer via promotion)
+    /// - Custom : Version personnalisée de test
     /// </summary>
     public class PromptConfig
     {
@@ -11,8 +14,25 @@ namespace MedCompanion.Models
         public string Name { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
         public string Module { get; set; } = string.Empty; // "OpenAI", "Letter", "Attestation", etc.
+        
+        /// <summary>
+        /// Prompt original d'usine (jamais modifié, pour restauration)
+        /// </summary>
+        public string OriginalPrompt { get; set; } = string.Empty;
+        
+        /// <summary>
+        /// Prompt par défaut (peut évoluer via promotion du custom)
+        /// </summary>
         public string DefaultPrompt { get; set; } = string.Empty;
+        
+        /// <summary>
+        /// Prompt personnalisé (vos tests/améliorations)
+        /// </summary>
         public string? CustomPrompt { get; set; }
+        
+        /// <summary>
+        /// Indique si le prompt personnalisé est actif
+        /// </summary>
         public bool IsCustomActive { get; set; } = false;
         
         /// <summary>

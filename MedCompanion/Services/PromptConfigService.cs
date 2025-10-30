@@ -39,7 +39,32 @@ namespace MedCompanion.Services
                     var json = File.ReadAllText(_configFilePath);
                     var config = JsonSerializer.Deserialize<PromptsConfiguration>(json);
                     if (config != null)
+                    {
+                        // ✨ MIGRATION AUTOMATIQUE : Rétrocompatibilité avec anciens fichiers
+                        bool needsMigration = MigrateConfigIfNeeded(config);
+                        
+                        // Sauvegarder si migration effectuée
+                        if (needsMigration)
+                        {
+                            try
+                            {
+                                var options = new JsonSerializerOptions 
+                                { 
+                                    WriteIndented = true,
+                                    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+                                };
+                                var migratedJson = JsonSerializer.Serialize(config, options);
+                                File.WriteAllText(_configFilePath, migratedJson);
+                                System.Diagnostics.Debug.WriteLine("[PromptConfigService] Migration automatique effectuée");
+                            }
+                            catch (Exception ex)
+                            {
+                                System.Diagnostics.Debug.WriteLine($"[PromptConfigService] Erreur sauvegarde migration: {ex.Message}");
+                            }
+                        }
+                        
                         return config;
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -52,6 +77,28 @@ namespace MedCompanion.Services
         }
         
         /// <summary>
+        /// Migre automatiquement les anciens fichiers de configuration
+        /// </summary>
+        private bool MigrateConfigIfNeeded(PromptsConfiguration config)
+        {
+            bool migrated = false;
+            
+            foreach (var prompt in config.Prompts.Values)
+            {
+                // Si OriginalPrompt est vide, c'est un ancien fichier
+                if (string.IsNullOrEmpty(prompt.OriginalPrompt) && !string.IsNullOrEmpty(prompt.DefaultPrompt))
+                {
+                    // Le DefaultPrompt actuel EST la version d'origine
+                    prompt.OriginalPrompt = prompt.DefaultPrompt;
+                    migrated = true;
+                    System.Diagnostics.Debug.WriteLine($"[PromptConfigService] Migration: {prompt.Id} - OriginalPrompt initialisé");
+                }
+            }
+            
+            return migrated;
+        }
+        
+        /// <summary>
         /// Crée la configuration par défaut avec tous les prompts du système
         /// </summary>
         private PromptsConfiguration CreateDefaultConfiguration()
@@ -59,13 +106,7 @@ namespace MedCompanion.Services
             var config = new PromptsConfiguration();
             
             // PROMPT SYSTÈME GLOBAL
-            config.Prompts["system_global"] = new PromptConfig
-            {
-                Id = "system_global",
-                Name = "Prompt système global",
-                Description = "Prompt système utilisé pour toutes les interactions IA",
-                Module = "OpenAI",
-                DefaultPrompt = @"Rôle et perspective :
+            var systemGlobalPrompt = @"Rôle et perspective :
 - Tu es l'assistant clinique du Dr {{Medecin}}. L'UTILISATEUR est le pédopsychiatre.
 - Tu t'adresses au clinicien (pas aux parents). Ton destinataire par défaut est le praticien.
 - Pour le patient/enfant, utilise la 3ᵉ personne (il/elle, l'enfant, le patient).
@@ -78,32 +119,38 @@ Comportement :
 - Interdits : ne jamais écrire des tournures type ""pour mon fils"", ""votre enfant"". Toujours 3ᵉ personne pour le patient.
 
 Style :
-- Professionnel, concis, orienté pratique. Titres/puces si utile.",
+- Professionnel, concis, orienté pratique. Titres/puces si utile.";
+            
+            config.Prompts["system_global"] = new PromptConfig
+            {
+                Id = "system_global",
+                Name = "Prompt système global",
+                Description = "Prompt système utilisé pour toutes les interactions IA",
+                Module = "OpenAI",
+                OriginalPrompt = systemGlobalPrompt,
+                DefaultPrompt = systemGlobalPrompt,
                 IsCustomActive = false
             };
             
             // PROMPT STRUCTURATION DE NOTES
+            var noteStructurationPrompt = @"Patient: {{Nom_Complet}}
+Tâche: Structure la note suivante en un compte-rendu clinique clair (titres et puces si utile).{{Date_Instruction}}
+Note brute:
+{{Note_Brute}}";
+            
             config.Prompts["note_structuration"] = new PromptConfig
             {
                 Id = "note_structuration",
                 Name = "Structuration de notes cliniques",
                 Description = "Prompt pour transformer une note brute en compte-rendu structuré",
                 Module = "OpenAI",
-                DefaultPrompt = @"Patient: {{Nom_Complet}}
-Tâche: Structure la note suivante en un compte-rendu clinique clair (titres et puces si utile).{{Date_Instruction}}
-Note brute:
-{{Note_Brute}}",
+                OriginalPrompt = noteStructurationPrompt,
+                DefaultPrompt = noteStructurationPrompt,
                 IsCustomActive = false
             };
             
             // PROMPT GÉNÉRATION COURRIERS - CONTEXTE
-            config.Prompts["letter_generation_with_context"] = new PromptConfig
-            {
-                Id = "letter_generation_with_context",
-                Name = "Génération courriers (avec contexte)",
-                Description = "Prompt pour générer un courrier quand le contexte patient est disponible",
-                Module = "Letter",
-                DefaultPrompt = @"CONTEXTE (extraits)
+            var letterWithContextPrompt = @"CONTEXTE (extraits)
 ----
 {{Contexte}}
 
@@ -131,18 +178,21 @@ CONTRAINTES DE STYLE
 - **Objet** : Titre (# en Markdown) court et descriptif
 - **Corps** : Longueur adaptée à la complexité. Style professionnel naturel.
 - **Exclusions** : NE PAS inclure de date ni de signature
-- ⚠️ **IMPORTANT** : Sois précis, évite toute redondance",
+- ⚠️ **IMPORTANT** : Sois précis, évite toute redondance";
+            
+            config.Prompts["letter_generation_with_context"] = new PromptConfig
+            {
+                Id = "letter_generation_with_context",
+                Name = "Génération courriers (avec contexte)",
+                Description = "Prompt pour générer un courrier quand le contexte patient est disponible",
+                Module = "Letter",
+                OriginalPrompt = letterWithContextPrompt,
+                DefaultPrompt = letterWithContextPrompt,
                 IsCustomActive = false
             };
             
             // PROMPT GÉNÉRATION COURRIERS - SANS CONTEXTE
-            config.Prompts["letter_generation_no_context"] = new PromptConfig
-            {
-                Id = "letter_generation_no_context",
-                Name = "Génération courriers (sans contexte)",
-                Description = "Prompt pour générer un courrier sans contexte patient",
-                Module = "Letter",
-                DefaultPrompt = @"DEMANDE
+            var letterNoContextPrompt = @"DEMANDE
 ----
 {{User_Request}}
 
@@ -161,18 +211,21 @@ CONTRAINTES DE STYLE
 - **EN-TÊTE** : TOUJOURS inclure les 3 lignes d'en-tête avec les placeholders
 - **Objet** : Titre (# en Markdown) court et descriptif
 - **Exclusions** : NE PAS inclure de date ni de signature
-- **Note** : Contexte patient limité, utilise les placeholders pour les infos manquantes",
+- **Note** : Contexte patient limité, utilise les placeholders pour les infos manquantes";
+            
+            config.Prompts["letter_generation_no_context"] = new PromptConfig
+            {
+                Id = "letter_generation_no_context",
+                Name = "Génération courriers (sans contexte)",
+                Description = "Prompt pour générer un courrier sans contexte patient",
+                Module = "Letter",
+                OriginalPrompt = letterNoContextPrompt,
+                DefaultPrompt = letterNoContextPrompt,
                 IsCustomActive = false
             };
             
             // PROMPT ADAPTATION TEMPLATE
-            config.Prompts["template_adaptation"] = new PromptConfig
-            {
-                Id = "template_adaptation",
-                Name = "Adaptation de templates",
-                Description = "Prompt pour adapter un template de courrier au contexte patient",
-                Module = "Letter",
-                DefaultPrompt = @"CONTEXTE PATIENT (extraits récents)
+            var templateAdaptationPrompt = @"CONTEXTE PATIENT (extraits récents)
 ----
 {{Contexte}}
 
@@ -191,7 +244,16 @@ Rédige en 12–15 lignes maximum, ton professionnel.
 - Format Markdown avec titre (# Objet : ...) et corps uniquement
 - NE PAS inclure d'en-tête, date, signature, pied de page
 - Personnalise selon le contexte patient
-- ⚠️ IMPORTANT : Sois concis, évite toute redondance",
+- ⚠️ IMPORTANT : Sois concis, évite toute redondance";
+            
+            config.Prompts["template_adaptation"] = new PromptConfig
+            {
+                Id = "template_adaptation",
+                Name = "Adaptation de templates",
+                Description = "Prompt pour adapter un template de courrier au contexte patient",
+                Module = "Letter",
+                OriginalPrompt = templateAdaptationPrompt,
+                DefaultPrompt = templateAdaptationPrompt,
                 IsCustomActive = false
             };
             
@@ -288,6 +350,53 @@ Rédige en 12–15 lignes maximum, ton professionnel.
         public void ReloadConfig()
         {
             _config = LoadOrCreateConfig();
+        }
+        
+        /// <summary>
+        /// Promeut le prompt personnalisé comme nouveau prompt par défaut
+        /// (amélioration continue validée)
+        /// </summary>
+        public (bool success, string message) PromoteCustomToDefault(string promptId)
+        {
+            if (!_config.Prompts.ContainsKey(promptId))
+                return (false, "Prompt introuvable");
+            
+            var prompt = _config.Prompts[promptId];
+            
+            if (string.IsNullOrEmpty(prompt.CustomPrompt))
+                return (false, "Aucun prompt personnalisé à promouvoir");
+            
+            // Le prompt personnalisé devient le nouveau défaut
+            prompt.DefaultPrompt = prompt.CustomPrompt;
+            
+            // Réinitialiser le custom
+            prompt.CustomPrompt = null;
+            prompt.IsCustomActive = false;
+            
+            return SaveConfig();
+        }
+        
+        /// <summary>
+        /// Restaure le prompt original d'usine (reset complet)
+        /// </summary>
+        public (bool success, string message) RestoreToOriginal(string promptId)
+        {
+            if (!_config.Prompts.ContainsKey(promptId))
+                return (false, "Prompt introuvable");
+            
+            var prompt = _config.Prompts[promptId];
+            
+            if (string.IsNullOrEmpty(prompt.OriginalPrompt))
+                return (false, "Prompt original introuvable");
+            
+            // Restaurer l'original comme défaut
+            prompt.DefaultPrompt = prompt.OriginalPrompt;
+            
+            // Supprimer le custom
+            prompt.CustomPrompt = null;
+            prompt.IsCustomActive = false;
+            
+            return SaveConfig();
         }
     }
 }

@@ -12,15 +12,19 @@ namespace MedCompanion.ViewModels
     public class PromptsAnalysisViewModel : ViewModelBase
     {
         private readonly PromptConfigService _promptService;
+        private readonly PromptReformulationService _reformulationService;
         private List<PromptConfig> _allPrompts;
         
         private string _selectedModuleFilter = "Tous les modules";
         private PromptConfig? _selectedPrompt;
         private string _customPromptText = "";
+        private string _reformulationRequest = "";
+        private bool _isReformulating = false;
         
-        public PromptsAnalysisViewModel(PromptConfigService promptService)
+        public PromptsAnalysisViewModel(PromptConfigService promptService, PromptReformulationService reformulationService)
         {
             _promptService = promptService;
+            _reformulationService = reformulationService;
             _allPrompts = _promptService.GetAllPrompts()?.Values?.ToList() ?? new List<PromptConfig>();
             
             // IMPORTANT: Initialiser les commandes D'ABORD (avant de charger les prompts)
@@ -39,6 +43,21 @@ namespace MedCompanion.ViewModels
             RestoreCommand = new RelayCommand(
                 _ => RestoreDefault(),
                 _ => SelectedPrompt != null && !string.IsNullOrEmpty(SelectedPrompt.CustomPrompt)
+            );
+            
+            ReformulateCommand = new RelayCommand(
+                async _ => await ReformulatePromptAsync(),
+                _ => SelectedPrompt != null && !string.IsNullOrWhiteSpace(ReformulationRequest) && !IsReformulating
+            );
+            
+            PromoteCommand = new RelayCommand(
+                _ => PromoteCustomToDefault(),
+                _ => SelectedPrompt != null && !string.IsNullOrEmpty(SelectedPrompt.CustomPrompt) && SelectedPrompt.IsCustomActive
+            );
+            
+            RestoreOriginalCommand = new RelayCommand(
+                _ => RestoreToOriginal(),
+                _ => SelectedPrompt != null
             );
             
             CloseCommand = new RelayCommand(_ => RequestClose?.Invoke());
@@ -104,11 +123,38 @@ namespace MedCompanion.ViewModels
         public string ActivateButtonText => IsCustomActive ? "✗ Désactiver" : "✓ Activer";
         public bool NoCustomPromptInfoVisible => !HasCustomPrompt;
         
+        public string ReformulationRequest
+        {
+            get => _reformulationRequest;
+            set
+            {
+                if (SetProperty(ref _reformulationRequest, value))
+                {
+                    ReformulateCommand?.RaiseCanExecuteChanged();
+                }
+            }
+        }
+        
+        public bool IsReformulating
+        {
+            get => _isReformulating;
+            set
+            {
+                if (SetProperty(ref _isReformulating, value))
+                {
+                    ReformulateCommand?.RaiseCanExecuteChanged();
+                }
+            }
+        }
+        
         // Commands
         
         public RelayCommand SaveCustomCommand { get; }
         public RelayCommand ActivateCommand { get; }
         public RelayCommand RestoreCommand { get; }
+        public RelayCommand ReformulateCommand { get; }
+        public RelayCommand PromoteCommand { get; }
+        public RelayCommand RestoreOriginalCommand { get; }
         public RelayCommand CloseCommand { get; }
         
         // Events
@@ -163,6 +209,8 @@ namespace MedCompanion.ViewModels
             SaveCustomCommand.RaiseCanExecuteChanged();
             ActivateCommand.RaiseCanExecuteChanged();
             RestoreCommand.RaiseCanExecuteChanged();
+            PromoteCommand.RaiseCanExecuteChanged();
+            RestoreOriginalCommand.RaiseCanExecuteChanged();
         }
         
         private void SaveCustomPrompt()
@@ -293,6 +341,152 @@ namespace MedCompanion.ViewModels
             if (!string.IsNullOrEmpty(selectedId))
             {
                 SelectedPrompt = FilteredPrompts.FirstOrDefault(p => p.Id == selectedId);
+            }
+        }
+        
+        private async System.Threading.Tasks.Task ReformulatePromptAsync()
+        {
+            if (SelectedPrompt == null || string.IsNullOrWhiteSpace(ReformulationRequest))
+                return;
+            
+            try
+            {
+                IsReformulating = true;
+                
+                // TOUJOURS partir du prompt par défaut pour garantir une base propre et prévisible
+                var currentPrompt = SelectedPrompt.DefaultPrompt;
+                
+                var (success, reformulated, error) = await _reformulationService.ReformulatePromptAsync(
+                    currentPrompt,
+                    ReformulationRequest
+                );
+                
+                if (success)
+                {
+                    // Afficher dialogue de confirmation
+                    var result = MessageBox.Show(
+                        $"📝 Prompt reformulé avec succès !\n\n" +
+                        $"Voulez-vous remplacer le texte actuel par cette nouvelle version ?\n\n" +
+                        $"Aperçu (100 premiers caractères) :\n" +
+                        $"{(reformulated.Length > 100 ? reformulated.Substring(0, 100) + "..." : reformulated)}",
+                        "Reformulation réussie",
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Question
+                    );
+                    
+                    if (result == MessageBoxResult.Yes)
+                    {
+                        CustomPromptText = reformulated;
+                        ReformulationRequest = ""; // Vider la demande
+                        
+                        MessageBox.Show(
+                            "✅ Le prompt a été remplacé dans la zone de texte.\n\n" +
+                            "N'oubliez pas de cliquer sur 'Sauvegarder personnalisation' pour enregistrer les modifications.",
+                            "Attention",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Information
+                        );
+                    }
+                }
+                else
+                {
+                    MessageBox.Show($"❌ Erreur lors de la reformulation :\n\n{error}", "Erreur",
+                        MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+            finally
+            {
+                IsReformulating = false;
+            }
+        }
+        
+        private void PromoteCustomToDefault()
+        {
+            if (SelectedPrompt == null || string.IsNullOrEmpty(SelectedPrompt.CustomPrompt))
+                return;
+            
+            // Confirmation
+            var result = MessageBox.Show(
+                $"⬆️ Promouvoir la version personnalisée comme nouveau prompt par défaut ?\n\n" +
+                $"Prompt : {SelectedPrompt.Name}\n\n" +
+                $"Après cette action :\n" +
+                $"• Votre version personnalisée deviendra le nouveau défaut\n" +
+                $"• L'ancien défaut restera archivé (restauration via 'Original')\n" +
+                $"• La prochaine reformulation partira de cette nouvelle base\n\n" +
+                $"⚠️ Assurez-vous d'avoir bien testé cette version avant de la promouvoir.",
+                "Confirmer la promotion",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question
+            );
+            
+            if (result != MessageBoxResult.Yes)
+                return;
+            
+            // Promouvoir
+            var (success, message) = _promptService.PromoteCustomToDefault(SelectedPrompt.Id);
+            
+            if (success)
+            {
+                MessageBox.Show(
+                    "✅ Prompt promu avec succès !\n\n" +
+                    "La version personnalisée est maintenant le nouveau prompt par défaut.\n" +
+                    "Les prochaines reformulations partiront de cette base.",
+                    "Succès",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information
+                );
+                
+                ReloadPrompts();
+            }
+            else
+            {
+                MessageBox.Show($"❌ {message}", "Erreur",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+        
+        private void RestoreToOriginal()
+        {
+            if (SelectedPrompt == null)
+                return;
+            
+            // Confirmation avec avertissement
+            var result = MessageBox.Show(
+                $"🏭 Restaurer le prompt original d'usine ?\n\n" +
+                $"Prompt : {SelectedPrompt.Name}\n\n" +
+                $"⚠️ ATTENTION - Cette action va :\n" +
+                $"• Supprimer votre version personnalisée\n" +
+                $"• Remplacer le défaut actuel par la version d'origine\n" +
+                $"• Perdre toutes les améliorations apportées\n\n" +
+                $"Cette action est IRRÉVERSIBLE.\n\n" +
+                $"Êtes-vous sûr ?",
+                "Confirmer la restauration d'origine",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning
+            );
+            
+            if (result != MessageBoxResult.Yes)
+                return;
+            
+            // Restaurer
+            var (success, message) = _promptService.RestoreToOriginal(SelectedPrompt.Id);
+            
+            if (success)
+            {
+                MessageBox.Show(
+                    "✅ Prompt restauré à l'original !\n\n" +
+                    "Le prompt d'usine a été restauré comme version par défaut.",
+                    "Succès",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information
+                );
+                
+                ReloadPrompts();
+            }
+            else
+            {
+                MessageBox.Show($"❌ {message}", "Erreur",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
     }

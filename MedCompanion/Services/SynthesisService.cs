@@ -16,15 +16,18 @@ public class SynthesisService
     private readonly OpenAIService _openAIService;
     private readonly StorageService _storageService;
     private readonly ContextLoader _contextLoader;
+    private readonly PathService _pathService;
 
     public SynthesisService(
         OpenAIService openAIService,
         StorageService storageService,
-        ContextLoader contextLoader)
+        ContextLoader contextLoader,
+        PathService pathService)
     {
         _openAIService = openAIService;
         _storageService = storageService;
         _contextLoader = contextLoader;
+        _pathService = pathService;
     }
 
     /// <summary>
@@ -117,7 +120,9 @@ public class SynthesisService
     public (bool needsUpdate, List<string> newItems, DateTime? lastSynthesisDate) CheckForUpdates(
         string patientDirectory)
     {
-        var synthesisPath = Path.Combine(patientDirectory, "synthese.md");
+        var patientName = Path.GetFileName(patientDirectory);
+        var syntheseDir = _pathService.GetSyntheseDirectory(patientName);
+        var synthesisPath = Path.Combine(syntheseDir, "synthese.md");
 
         if (!File.Exists(synthesisPath))
         {
@@ -144,7 +149,7 @@ public class SynthesisService
         }
 
         // Courriers
-        var courriersDir = Path.Combine(patientDirectory, "courriers");
+        var courriersDir = _pathService.GetCourriersDirectory(patientName);
         if (Directory.Exists(courriersDir))
         {
             var courriers = Directory.GetFiles(courriersDir, "*.md")
@@ -153,7 +158,7 @@ public class SynthesisService
         }
 
         // Attestations
-        var attestationsDir = Path.Combine(patientDirectory, "attestations");
+        var attestationsDir = _pathService.GetAttestationsDirectory(patientName);
         if (Directory.Exists(attestationsDir))
         {
             var attestations = Directory.GetFiles(attestationsDir, "*.md")
@@ -162,7 +167,7 @@ public class SynthesisService
         }
 
         // Formulaires
-        var formulairesDir = Path.Combine(patientDirectory, "formulaires");
+        var formulairesDir = _pathService.GetFormulairesDirectory(patientName);
         if (Directory.Exists(formulairesDir))
         {
             var formulaires = Directory.GetFiles(formulairesDir, "*.*")
@@ -172,7 +177,7 @@ public class SynthesisService
         }
 
         // Ordonnances
-        var ordonnancesDir = Path.Combine(patientDirectory, "ordonnances");
+        var ordonnancesDir = _pathService.GetOrdonnancesDirectory(patientName);
         if (Directory.Exists(ordonnancesDir))
         {
             var ordonnances = Directory.GetFiles(ordonnancesDir, "*.md")
@@ -181,7 +186,8 @@ public class SynthesisService
         }
 
         // Synthèses de documents
-        var docSynthesesDir = Path.Combine(patientDirectory, "documents", "syntheses");
+        var documentsDir = _pathService.GetDocumentsDirectory(patientName);
+        var docSynthesesDir = Path.Combine(documentsDir, "syntheses");
         if (Directory.Exists(docSynthesesDir))
         {
             var docSyntheses = Directory.GetFiles(docSynthesesDir, "*.md")
@@ -190,7 +196,7 @@ public class SynthesisService
         }
 
         // Chats sauvegardés
-        var chatDir = Path.Combine(patientDirectory, "chat");
+        var chatDir = _pathService.GetChatDirectory(patientName);
         if (Directory.Exists(chatDir))
         {
             var chats = Directory.GetFiles(chatDir, "*.json")
@@ -210,12 +216,18 @@ public class SynthesisService
     {
         try
         {
-            var synthesisPath = Path.Combine(patientDirectory, "synthese.md");
+            var patientName = Path.GetFileName(patientDirectory);
+            var syntheseDir = _pathService.GetSyntheseDirectory(patientName);
+            
+            // S'assurer que le dossier existe
+            _pathService.EnsureDirectoryExists(syntheseDir);
+            
+            var synthesisPath = Path.Combine(syntheseDir, "synthese.md");
 
             // Backup de l'ancienne synthèse si elle existe
             if (File.Exists(synthesisPath))
             {
-                var backupPath = Path.Combine(patientDirectory, $"synthese_backup_{DateTime.Now:yyyyMMdd_HHmmss}.md");
+                var backupPath = Path.Combine(syntheseDir, $"synthese_backup_{DateTime.Now:yyyyMMdd_HHmmss}.md");
                 File.Copy(synthesisPath, backupPath, true);
             }
 
@@ -233,6 +245,7 @@ public class SynthesisService
     private string CollectAllPatientContent(string patientDirectory)
     {
         var content = new StringBuilder();
+        var patientName = Path.GetFileName(patientDirectory);
 
         // Notes cliniques
         content.AppendLine("# NOTES CLINIQUES\n");
@@ -252,7 +265,7 @@ public class SynthesisService
         }
 
         // Courriers
-        var courriersDir = Path.Combine(patientDirectory, "courriers");
+        var courriersDir = _pathService.GetCourriersDirectory(patientName);
         if (Directory.Exists(courriersDir))
         {
             content.AppendLine("# COURRIERS\n");
@@ -268,7 +281,7 @@ public class SynthesisService
         }
 
         // Attestations
-        var attestationsDir = Path.Combine(patientDirectory, "attestations");
+        var attestationsDir = _pathService.GetAttestationsDirectory(patientName);
         if (Directory.Exists(attestationsDir))
         {
             content.AppendLine("# ATTESTATIONS\n");
@@ -284,7 +297,7 @@ public class SynthesisService
         }
 
         // Formulaires (uniquement .md)
-        var formulairesDir = Path.Combine(patientDirectory, "formulaires");
+        var formulairesDir = _pathService.GetFormulairesDirectory(patientName);
         if (Directory.Exists(formulairesDir))
         {
             content.AppendLine("# FORMULAIRES\n");
@@ -300,7 +313,7 @@ public class SynthesisService
         }
 
         // Ordonnances
-        var ordonnancesDir = Path.Combine(patientDirectory, "ordonnances");
+        var ordonnancesDir = _pathService.GetOrdonnancesDirectory(patientName);
         if (Directory.Exists(ordonnancesDir))
         {
             content.AppendLine("# ORDONNANCES\n");
@@ -316,7 +329,8 @@ public class SynthesisService
         }
 
         // Synthèses de documents
-        var docSynthesesDir = Path.Combine(patientDirectory, "documents", "syntheses");
+        var documentsDir = _pathService.GetDocumentsDirectory(patientName);
+        var docSynthesesDir = Path.Combine(documentsDir, "syntheses");
         if (Directory.Exists(docSynthesesDir))
         {
             content.AppendLine("# SYNTHÈSES DE DOCUMENTS MÉDICAUX\n");
@@ -332,7 +346,7 @@ public class SynthesisService
         }
 
         // Chats sauvegardés
-        var chatDir = Path.Combine(patientDirectory, "chat");
+        var chatDir = _pathService.GetChatDirectory(patientName);
         if (Directory.Exists(chatDir))
         {
             content.AppendLine("# DISCUSSIONS SAUVEGARDÉES\n");
@@ -364,6 +378,8 @@ public class SynthesisService
     {
         var content = new StringBuilder();
         content.AppendLine("# NOUVEAUX ÉLÉMENTS\n");
+        
+        var patientName = Path.GetFileName(patientDirectory);
 
         foreach (var item in newItems)
         {
@@ -394,27 +410,28 @@ public class SynthesisService
                 }
                 else if (type == "Courrier")
                 {
-                    filePath = Path.Combine(patientDirectory, "courriers", fileName);
+                    filePath = Path.Combine(_pathService.GetCourriersDirectory(patientName), fileName);
                 }
                 else if (type == "Attestation")
                 {
-                    filePath = Path.Combine(patientDirectory, "attestations", fileName);
+                    filePath = Path.Combine(_pathService.GetAttestationsDirectory(patientName), fileName);
                 }
                 else if (type == "Formulaire")
                 {
-                    filePath = Path.Combine(patientDirectory, "formulaires", fileName);
+                    filePath = Path.Combine(_pathService.GetFormulairesDirectory(patientName), fileName);
                 }
                 else if (type == "Ordonnance")
                 {
-                    filePath = Path.Combine(patientDirectory, "ordonnances", fileName);
+                    filePath = Path.Combine(_pathService.GetOrdonnancesDirectory(patientName), fileName);
                 }
                 else if (type == "Synthèse doc")
                 {
-                    filePath = Path.Combine(patientDirectory, "documents", "syntheses", fileName);
+                    var documentsDir = _pathService.GetDocumentsDirectory(patientName);
+                    filePath = Path.Combine(documentsDir, "syntheses", fileName);
                 }
                 else if (type == "Discussion")
                 {
-                    filePath = Path.Combine(patientDirectory, "chat", fileName);
+                    filePath = Path.Combine(_pathService.GetChatDirectory(patientName), fileName);
                 }
 
                 if (!string.IsNullOrEmpty(filePath) && File.Exists(filePath))
