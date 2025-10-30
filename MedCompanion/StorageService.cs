@@ -227,17 +227,23 @@ namespace MedCompanion
                     .Replace("\\", "-")
                     .Replace(":", "-") ?? "chat";
 
-                var fileName = $"chat_{exchange.Timestamp:yyyy-MM-dd_HHmmss}_{etiquetteSafe}.md";
+                var fileNameWithoutExt = $"chat_{exchange.Timestamp:yyyy-MM-dd_HHmmss}_{etiquetteSafe}";
+                var fileName = $"{fileNameWithoutExt}.md";
                 var filePath = Path.Combine(chatDir, fileName);
 
                 // Gérer les doublons
                 int version = 2;
+                string finalFileNameWithoutExt = fileNameWithoutExt;
                 while (File.Exists(filePath))
                 {
-                    var fileNameWithoutExt = Path.GetFileNameWithoutExtension(fileName);
-                    filePath = Path.Combine(chatDir, $"{fileNameWithoutExt}_v{version}.md");
+                    finalFileNameWithoutExt = $"{fileNameWithoutExt}_v{version}";
+                    filePath = Path.Combine(chatDir, $"{finalFileNameWithoutExt}.md");
                     version++;
                 }
+
+                // IMPORTANT: Définir l'ID basé sur le nom du fichier pour cohérence
+                // Cela permet de retrouver facilement le fichier lors de la suppression
+                exchange.Id = finalFileNameWithoutExt;
 
                 // Sauvegarder au format Markdown
                 File.WriteAllText(filePath, exchange.ToMarkdown(), Encoding.UTF8);
