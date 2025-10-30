@@ -367,11 +367,6 @@ AttestationViewModel.CustomAttestationDialogRequested += (s, dialog) => {
         ChatInput.TextChanged += ChatInput_TextChanged;
         ChatSendBtn.Click += ChatSendBtn_Click;
         
-        // Suggestion intelligente
-        CloseSuggestionBtn.Click += CloseSuggestionBtn_Click;
-        ChooseTemplateBtn.Click += ChooseTemplateBtn_Click;
-        IgnoreSuggestionBtn.Click += IgnoreSuggestionBtn_Click;
-        
         // Échanges sauvegardés
         ViewSavedExchangeBtn.Click += ViewSavedExchangeBtn_Click;
         DeleteSavedExchangeBtn.Click += DeleteSavedExchangeBtn_Click;

@@ -702,9 +702,6 @@ public partial class MainWindow : Window
         if (string.IsNullOrEmpty(templateName) || !_letterTemplates.ContainsKey(templateName))
             return;
         
-        // Masquer la suggestion
-        HideSuggestionBanner();
-        
         // Récupérer et vider la question
         var question = ChatInput.Text.Trim();
         ChatInput.Text = string.Empty;
