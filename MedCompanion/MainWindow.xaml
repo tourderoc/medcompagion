@@ -1240,6 +1240,37 @@
                                             </Button.Style>
                                         </Button>
                                         
+                                        <Button x:Name="LetterFromChatBtn" 
+                                                Content="📝 Courrier" 
+                                                Height="35"
+                                                Padding="15,0"
+                                                FontSize="12"
+                                                FontWeight="SemiBold"
+                                                Background="#27AE60"
+                                                Foreground="White"
+                                                BorderThickness="0"
+                                                Cursor="Hand"
+                                                Margin="0,0,8,0">
+                                            <Button.Style>
+                                                <Style TargetType="Button">
+                                                    <Setter Property="Template">
+                                                        <Setter.Value>
+                                                            <ControlTemplate TargetType="Button">
+                                                                <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                </Border>
+                                                            </ControlTemplate>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                    <Style.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter Property="Background" Value="#229954"/>
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                        
                                         <Button x:Name="DeleteSavedExchangeBtn" 
                                                 Content="🗑️ Effacer" 
                                                 Height="35"

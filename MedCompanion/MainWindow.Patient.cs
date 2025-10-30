@@ -1260,6 +1260,117 @@ private void OnNoteStatusChanged(object sender, string message)
         SavedExchangesList.ItemsSource = null;
         SavedExchangesList.ItemsSource = _savedChatExchanges;
     }
+    
+    /// <summary>
+    /// Génère un courrier à partir d'une conversation sauvegardée
+    /// </summary>
+    private async void LetterFromChatBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (SavedExchangesList.SelectedItem is not ChatExchange exchange || _selectedPatient == null)
+        {
+            MessageBox.Show("Veuillez sélectionner une conversation.", "Information", 
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        
+        try
+        {
+            // Ouvrir le dialogue pour récupérer la demande de l'utilisateur
+            var dialog = new Dialogs.LetterFromChatDialog(exchange);
+            dialog.Owner = this;
+            
+            if (dialog.ShowDialog() != true || string.IsNullOrEmpty(dialog.UserRequest))
+                return;
+            
+            // Désactiver le bouton pendant la génération
+            LetterFromChatBtn.IsEnabled = false;
+            LetterFromChatBtn.Content = "⏳ Génération...";
+            
+            StatusTextBlock.Text = "⏳ Génération du courrier depuis la conversation...";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
+            
+            // Récupérer le contexte patient
+            var (hasContext, contextText, contextInfo) = _contextLoader.GetContextBundle(
+                _selectedPatient.NomComplet,
+                null
+            );
+            
+            // Construire le prompt pour l'IA
+            var conversationContext = $"**Conversation précédente:**\n\n" +
+                                     $"Question: {exchange.Question}\n\n" +
+                                     $"Réponse: {exchange.Response}";
+            
+            var fullContext = hasContext 
+                ? $"{contextText}\n\n---\n\n{conversationContext}" 
+                : conversationContext;
+            
+            // Générer le courrier avec l'IA
+            var (success, markdown, error) = await _letterService.GenerateLetterFromChatAsync(
+                _selectedPatient.NomComplet,
+                fullContext,
+                dialog.UserRequest
+            );
+            
+            if (success && !string.IsNullOrEmpty(markdown))
+            {
+                // Basculer vers l'onglet Courriers
+                AssistantTabControl.SelectedIndex = 1;
+                
+                // Afficher le brouillon dans la zone courrier
+                LetterEditText.IsReadOnly = false;
+                LetterEditText.Background = new SolidColorBrush(Colors.White);
+                LetterEditText.Document = MarkdownFlowDocumentConverter.MarkdownToFlowDocument(markdown);
+                
+                // Activer bouton sauvegarder
+                ModifierLetterButton.Visibility = Visibility.Collapsed;
+                SupprimerLetterButton.Visibility = Visibility.Collapsed;
+                SauvegarderLetterButton.IsEnabled = true;
+                ImprimerLetterButton.Visibility = Visibility.Collapsed;
+                
+                StatusTextBlock.Text = "✅ Courrier généré depuis la conversation - Vous pouvez le modifier puis sauvegarder";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+                
+                MessageBox.Show(
+                    "✅ Courrier généré avec succès !\n\n" +
+                    "Le brouillon est maintenant affiché dans l'onglet Courriers.\n" +
+                    "Vous pouvez le modifier puis le sauvegarder.",
+                    "Succès",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information
+                );
+            }
+            else
+            {
+                MessageBox.Show(
+                    $"❌ Erreur lors de la génération:\n\n{error}",
+                    "Erreur",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+                
+                StatusTextBlock.Text = $"❌ Erreur: {error}";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                $"Erreur lors de la génération du courrier:\n\n{ex.Message}",
+                "Erreur",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error
+            );
+            
+            StatusTextBlock.Text = $"❌ Erreur: {ex.Message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+        }
+        finally
+        {
+            // Réactiver le bouton
+            LetterFromChatBtn.IsEnabled = true;
+            LetterFromChatBtn.Content = "📝 Courrier";
+        }
+    }
     private void UpdateMemoryIndicator()
     {
         // Pour l'instant, cette méthode est un placeholder

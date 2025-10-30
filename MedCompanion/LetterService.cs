@@ -1009,6 +1009,63 @@ Rédige en 12–15 lignes maximum, ton professionnel.
                 return (false, string.Empty, $"Erreur lors de la génération: {ex.Message}");
             }
         }
+        
+        /// <summary>
+        /// Génère un courrier à partir d'une conversation sauvegardée
+        /// </summary>
+        public async Task<(bool success, string markdown, string error)> GenerateLetterFromChatAsync(
+            string nomComplet,
+            string conversationContext,
+            string userRequest)
+        {
+            try
+            {
+                var medecin = _settings.Medecin;
+                
+                // Récupérer le prompt système depuis la configuration
+                var systemPromptTemplate = _promptConfig.GetActivePrompt("system_global");
+                var systemPrompt = systemPromptTemplate.Replace("{{Medecin}}", medecin);
+                
+                // Construire le prompt utilisateur enrichi avec la conversation
+                var userPrompt = $@"CONTEXTE ENRICHI
+----
+{conversationContext}
+
+DEMANDE DE COURRIER
+----
+{userRequest}
+
+CONSIGNE
+----
+Rédige un courrier professionnel en te basant sur :
+1. Le contexte patient fourni (notes cliniques)
+2. La conversation précédente (échange sauvegardé)
+3. La demande spécifique de l'utilisateur
+
+FORMAT ATTENDU :
+- Titre avec # Objet : [titre du courrier]
+- Corps du courrier (12-15 lignes maximum, ton professionnel)
+- Format Markdown
+- NE PAS inclure d'en-tête, date, signature (gérés automatiquement)
+- Utilise les informations de la conversation pour enrichir le courrier
+- Sois concis et évite les redondances";
+
+                var (success, result) = await _openAIService.ChatAvecContexteAsync(string.Empty, userPrompt, null, systemPrompt);
+
+                if (success)
+                {
+                    return (true, result, string.Empty);
+                }
+                else
+                {
+                    return (false, string.Empty, result);
+                }
+            }
+            catch (Exception ex)
+            {
+                return (false, string.Empty, $"Erreur lors de la génération: {ex.Message}");
+            }
+        }
 
         /// <summary>
         /// Sauvegarde un brouillon de courrier
