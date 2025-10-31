@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using MedCompanion.Services;
+using MedCompanion.Services.LLM;
 using MedCompanion.ViewModels;
 
 namespace MedCompanion.Dialogs
@@ -14,7 +15,10 @@ namespace MedCompanion.Dialogs
             try
             {
                 var promptService = new PromptConfigService();
-                var openAIService = new OpenAIService();
+                var settings = new AppSettings();
+                var llmFactory = new LLMServiceFactory(settings);
+                llmFactory.InitializeAsync().Wait(); // Initialiser la factory de manière synchrone
+                var openAIService = new OpenAIService(llmFactory); // Passer la factory
                 var reformulationService = new PromptReformulationService(openAIService);
                 var viewModel = new PromptsAnalysisViewModel(promptService, reformulationService);
                 

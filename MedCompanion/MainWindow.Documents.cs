@@ -55,6 +55,7 @@ public partial class MainWindow : Window
             ModifierLetterButton.Visibility = Visibility.Collapsed;
             SupprimerLetterButton.Visibility = Visibility.Collapsed;
             ImprimerLetterButton.Visibility = Visibility.Collapsed;
+            SauvegarderLetterButton.Visibility = Visibility.Visible;
             SauvegarderLetterButton.IsEnabled = true;
 
             // Si toggle activé ET patient sélectionné → Adapter avec IA
@@ -245,11 +246,12 @@ public partial class MainWindow : Window
                 LetterEditText.Background = new SolidColorBrush(Color.FromRgb(250, 250, 250));
                 LetterEditText.Document = MarkdownFlowDocumentConverter.MarkdownToFlowDocument(markdown);
                 
-                // Afficher boutons Modifier, Supprimer et Imprimer
+                // Afficher les 3 boutons sur la même ligne et CACHER les boutons d'édition
                 ModifierLetterButton.Visibility = Visibility.Visible;
                 SupprimerLetterButton.Visibility = Visibility.Visible;
-                SauvegarderLetterButton.IsEnabled = false;
                 ImprimerLetterButton.Visibility = Visibility.Visible;
+                SauvegarderLetterButton.Visibility = Visibility.Collapsed;
+                AnnulerLetterButton.Visibility = Visibility.Collapsed; // CACHER aussi Annuler
                 
                 StatusTextBlock.Text = "📄 Courrier chargé (lecture seule)";
                 StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
@@ -259,6 +261,14 @@ public partial class MainWindow : Window
                 StatusTextBlock.Text = $"❌ Erreur lecture: {ex.Message}";
                 StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
             }
+        }
+        else
+        {
+            // Aucun courrier sélectionné → Afficher le bouton Sauvegarder, cacher les 3 autres
+            ModifierLetterButton.Visibility = Visibility.Collapsed;
+            SupprimerLetterButton.Visibility = Visibility.Collapsed;
+            ImprimerLetterButton.Visibility = Visibility.Collapsed;
+            SauvegarderLetterButton.Visibility = Visibility.Visible;
         }
     }
     
@@ -359,15 +369,56 @@ public partial class MainWindow : Window
         LetterEditText.IsReadOnly = false;
         LetterEditText.Background = new SolidColorBrush(Colors.White);
         
-        // Masquer Modifier/Supprimer, activer Sauvegarder
+        // Masquer les 3 boutons de lecture
         ModifierLetterButton.Visibility = Visibility.Collapsed;
         SupprimerLetterButton.Visibility = Visibility.Collapsed;
+        ImprimerLetterButton.Visibility = Visibility.Collapsed;
+        
+        // Afficher les 2 boutons d'édition
+        AnnulerLetterButton.Visibility = Visibility.Visible;
+        SauvegarderLetterButton.Visibility = Visibility.Visible;
         SauvegarderLetterButton.IsEnabled = true;
         
         LetterEditText.Focus();
         
         StatusTextBlock.Text = "✏️ Édition courrier activée";
         StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+    }
+    
+    private void AnnulerLetterButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            // Désélectionner le courrier dans la liste
+            LettersList.SelectedItem = null;
+            
+            // Vider la zone d'édition
+            LetterEditText.Document = new FlowDocument();
+            
+            // Repasser en mode lecture seule
+            LetterEditText.IsReadOnly = true;
+            LetterEditText.Background = new SolidColorBrush(Color.FromRgb(250, 250, 250));
+            
+            // Réinitialiser le fichier en cours d'édition
+            _currentEditingFilePath = null;
+            
+            // Masquer les boutons d'édition
+            AnnulerLetterButton.Visibility = Visibility.Collapsed;
+            SauvegarderLetterButton.Visibility = Visibility.Collapsed;
+            
+            // Masquer aussi les boutons de lecture
+            ModifierLetterButton.Visibility = Visibility.Collapsed;
+            SupprimerLetterButton.Visibility = Visibility.Collapsed;
+            ImprimerLetterButton.Visibility = Visibility.Collapsed;
+            
+            StatusTextBlock.Text = "❌ Modifications annulées";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Gray);
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"❌ Erreur: {ex.Message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+        }
     }
     
     private void SupprimerLetterButton_Click(object sender, RoutedEventArgs e)
@@ -415,6 +466,9 @@ public partial class MainWindow : Window
                 
                 // Recharger liste courriers
                 RefreshLettersList();
+                
+                // Cacher le bouton Sauvegarder
+                SauvegarderLetterButton.Visibility = Visibility.Collapsed;
             }
             catch (Exception ex)
             {
@@ -489,12 +543,27 @@ public partial class MainWindow : Window
             LetterEditText.IsReadOnly = true;
             LetterEditText.Background = new SolidColorBrush(Color.FromRgb(250, 250, 250));
 
+            // Masquer les boutons d'édition
+            AnnulerLetterButton.Visibility = Visibility.Collapsed;
+            SauvegarderLetterButton.Visibility = Visibility.Collapsed;
+            
+            // Réafficher les 3 boutons de lecture
             ModifierLetterButton.Visibility = Visibility.Visible;
             SupprimerLetterButton.Visibility = Visibility.Visible;
-            SauvegarderLetterButton.IsEnabled = false;
+            ImprimerLetterButton.Visibility = Visibility.Visible;
 
             // Recharger liste courriers
             RefreshLettersList();
+            
+            // Désélectionner le courrier dans la liste
+            LettersList.SelectedItem = null;
+            
+            // Forcer le bouton Sauvegarder à rester invisible
+            SauvegarderLetterButton.Visibility = Visibility.Collapsed;
+            
+            // Vider la zone d'édition
+            LetterEditText.Document = new FlowDocument();
+            _currentEditingFilePath = null;
         }
         catch (Exception ex)
         {
@@ -823,24 +892,69 @@ public partial class MainWindow : Window
         try
         {
             AnalyzeLetterBtn.IsEnabled = false;
-            StatusTextBlock.Text = "⏳ Analyse IA en cours...";
+            StatusTextBlock.Text = "⏳ Analyse IA en cours (extraction + sémantique)...";
             StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
             
-            var (success, templateMarkdown, suggestedName, variables, error) = 
-                await _templateExtractor.ExtractTemplateFromExample(exampleLetter);
+            // 🆕 Utiliser la nouvelle méthode qui retourne MCCModel complet
+            var (success, mcc, error) = await _templateExtractor.GenerateMCCFromExample(exampleLetter);
             
-            if (success)
+            if (success && mcc != null)
             {
-                _currentExtractedTemplate = templateMarkdown;
-                _currentExtractedVariables = variables;
+                // Stocker le MCC complet (avec analyse sémantique)
+                _currentExtractedTemplate = mcc.TemplateMarkdown;
+                _currentExtractedVariables = mcc.Keywords; // 🔧 CORRECTION : Keywords au lieu de Variables
                 
-                TemplateNameTextBox.Text = suggestedName;
-                TemplateVariablesTextBox.Text = string.Join(", ", variables.Select(v => $"{{{{{v}}}}}"));
-                TemplatePreviewTextBox.Text = templateMarkdown;
+                // ===== COLONNE GAUCHE : Template =====
+                TemplateNameTextBox.Text = mcc.Name;
+                TemplateVariablesTextBox.Text = string.Join(", ", mcc.Keywords.Select(v => $"{{{{{v}}}}}"));
+                TemplatePreviewTextBox.Text = mcc.TemplateMarkdown;
                 
+                // ===== COLONNE DROITE : Analyse sémantique =====
+                if (mcc.Semantic != null)
+                {
+                    SemanticTypeText.Text = mcc.Semantic.DocType ?? "-";
+                    SemanticAudienceText.Text = mcc.Semantic.Audience ?? "-";
+                    SemanticAgeGroupText.Text = mcc.Semantic.AgeGroup ?? "-";
+                    SemanticToneText.Text = mcc.Semantic.Tone ?? "-";
+                    
+                    // Mots-clés cliniques (ItemsControl avec badges)
+                    if (mcc.Semantic.ClinicalKeywords != null && mcc.Semantic.ClinicalKeywords.Count > 0)
+                    {
+                        SemanticKeywordsList.ItemsSource = mcc.Semantic.ClinicalKeywords;
+                    }
+                    else
+                    {
+                        SemanticKeywordsList.ItemsSource = new List<string> { "Aucun mot-clé détecté" };
+                    }
+                    
+                    // Structure détectée (ItemsControl avec liste à puces)
+                    if (mcc.Semantic.Sections != null && mcc.Semantic.Sections.Count > 0)
+                    {
+                        SemanticStructureList.ItemsSource = mcc.Semantic.Sections;
+                    }
+                    else
+                    {
+                        SemanticStructureList.ItemsSource = new List<KeyValuePair<string, string>>
+                        {
+                            new KeyValuePair<string, string>("Structure", "Non analysée")
+                        };
+                    }
+                }
+                else
+                {
+                    // Pas d'analyse sémantique disponible
+                    SemanticTypeText.Text = "Non disponible";
+                    SemanticAudienceText.Text = "-";
+                    SemanticAgeGroupText.Text = "-";
+                    SemanticToneText.Text = "-";
+                    SemanticKeywordsList.ItemsSource = new List<string> { "Analyse non disponible" };
+                    SemanticStructureList.ItemsSource = new List<KeyValuePair<string, string>>();
+                }
+                
+                // Afficher le panneau de résultats
                 TemplateResultPanel.Visibility = Visibility.Visible;
                 
-                StatusTextBlock.Text = "✅ Template extrait avec succès";
+                StatusTextBlock.Text = "✅ MCC extrait avec analyse sémantique complète";
                 StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
             }
             else
@@ -853,6 +967,8 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             MessageBox.Show($"Erreur : {ex.Message}", "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+            StatusTextBlock.Text = $"❌ Erreur: {ex.Message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
         }
         finally
         {

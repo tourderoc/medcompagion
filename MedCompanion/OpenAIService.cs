@@ -7,30 +7,29 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using MedCompanion.Models;
 using MedCompanion.Services;
+using MedCompanion.Services.LLM;
 
 namespace MedCompanion
 {
     public class OpenAIService
     {
-        private const string MODEL = "gpt-4o-mini";
-        private const string ENDPOINT = "https://api.openai.com/v1/chat/completions";
-        
-        private readonly HttpClient _httpClient;
-        private readonly string _apiKey;
+        private readonly LLMServiceFactory _llmFactory;
         private readonly AppSettings _settings;
         private readonly PromptConfigService _promptConfig;
 
-        public OpenAIService()
+        public OpenAIService(LLMServiceFactory llmFactory)
         {
-            _apiKey = Environment.GetEnvironmentVariable("OPENAI_API_KEY") ?? string.Empty;
-            _httpClient = new HttpClient();
+            _llmFactory = llmFactory;
             _settings = new AppSettings();
             _promptConfig = new PromptConfigService();
-            
-            if (!string.IsNullOrEmpty(_apiKey))
-            {
-                _httpClient.DefaultRequestHeaders.Add("Authorization", $"Bearer {_apiKey}");
-            }
+        }
+        
+        /// <summary>
+        /// Récupère le provider LLM actuellement actif (permet le changement dynamique)
+        /// </summary>
+        private ILLMService GetCurrentLLM()
+        {
+            return _llmFactory.GetCurrentProvider();
         }
 
         private string BuildSystemPrompt()
@@ -54,14 +53,15 @@ namespace MedCompanion
 
         public bool IsApiKeyConfigured()
         {
-            return !string.IsNullOrEmpty(_apiKey);
+            // Déléguer la vérification au LLM service actuel
+            return GetCurrentLLM().IsConfigured();
         }
 
         public async Task<(bool success, string result)> StructurerNoteAsync(string nomComplet, string noteBrute)
         {
             if (!IsApiKeyConfigured())
             {
-                return (false, "Clé API OpenAI non configurée. Définissez la variable d'environnement OPENAI_API_KEY.");
+                return (false, "LLM non configuré. Vérifiez la configuration dans la barre LLM.");
             }
 
             if (string.IsNullOrWhiteSpace(nomComplet) || string.IsNullOrWhiteSpace(noteBrute))
@@ -91,57 +91,15 @@ namespace MedCompanion
                     .Replace("{{Date_Instruction}}", dateInstruction)
                     .Replace("{{Note_Brute}}", noteBrute);
 
-                var requestBody = new
+                // Utiliser le LLM service unifié (provider actuel)
+                var systemPrompt = BuildSystemPrompt();
+                var messages = new List<(string role, string content)>
                 {
-                    model = MODEL,
-                    messages = new[]
-                    {
-                        new { role = "system", content = BuildSystemPrompt() },
-                        new { role = "user", content = userPrompt }
-                    },
-                    temperature = 0.2,
-                    max_tokens = 1200
+                    ("user", userPrompt)
                 };
+                var (success, result, error) = await GetCurrentLLM().ChatAsync(systemPrompt, messages);
 
-                var json = JsonSerializer.Serialize(requestBody);
-                var content = new StringContent(json, Encoding.UTF8, "application/json");
-
-                var response = await _httpClient.PostAsync(ENDPOINT, content);
-                var responseBody = await response.Content.ReadAsStringAsync();
-
-                if (!response.IsSuccessStatusCode)
-                {
-                    return response.StatusCode switch
-                    {
-                        System.Net.HttpStatusCode.Unauthorized => (false, "Erreur 401: Clé API invalide."),
-                        System.Net.HttpStatusCode.TooManyRequests => (false, "Erreur 429: Trop de requêtes. Veuillez réessayer plus tard."),
-                        System.Net.HttpStatusCode.InternalServerError => (false, "Erreur 500: Erreur serveur OpenAI."),
-                        _ => (false, $"Erreur {(int)response.StatusCode}: {response.ReasonPhrase}")
-                    };
-                }
-
-                using var document = JsonDocument.Parse(responseBody);
-                var root = document.RootElement;
-                
-                if (root.TryGetProperty("choices", out var choices) && choices.GetArrayLength() > 0)
-                {
-                    var messageContent = choices[0]
-                        .GetProperty("message")
-                        .GetProperty("content")
-                        .GetString();
-                    
-                    return (true, messageContent ?? "Aucun contenu retourné.");
-                }
-
-                return (false, "Format de réponse inattendu.");
-            }
-            catch (HttpRequestException ex)
-            {
-                return (false, $"Erreur réseau: {ex.Message}");
-            }
-            catch (JsonException ex)
-            {
-                return (false, $"Erreur de traitement de la réponse: {ex.Message}");
+                return (success, result ?? error ?? "Aucun contenu retourné.");
             }
             catch (Exception ex)
             {
@@ -157,7 +115,7 @@ namespace MedCompanion
         {
             if (!IsApiKeyConfigured())
             {
-                return (false, "Clé API OpenAI non configurée. Définissez la variable d'environnement OPENAI_API_KEY.");
+                return (false, "LLM non configuré. Vérifiez la configuration dans la barre LLM.");
             }
 
             if (string.IsNullOrWhiteSpace(question))
@@ -167,88 +125,50 @@ namespace MedCompanion
 
             try
             {
-                // Utiliser le prompt chat spécifique au lieu du système global
-                var systemPrompt = customSystemPrompt ?? _promptConfig.GetActivePrompt("chat_interaction");
+                // IMPORTANT: Toujours utiliser le prompt système global comme base
+                var systemPrompt = customSystemPrompt ?? BuildSystemPrompt();
 
-                // Construire la liste des messages avec historique
-                var messagesList = new List<object>
-                {
-                    new { role = "system", content = systemPrompt }
-                };
+                // Construire le userPrompt avec contexte et historique
+                var userPromptBuilder = new StringBuilder();
 
                 // Ajouter l'historique des 3 derniers échanges (max)
                 if (historique != null && historique.Count > 0)
                 {
                     var recentHistory = historique.TakeLast(3);
+                    userPromptBuilder.AppendLine("HISTORIQUE RÉCENT");
+                    userPromptBuilder.AppendLine("-------------------");
                     foreach (var exchange in recentHistory)
                     {
-                        messagesList.Add(new { role = "user", content = exchange.Question });
-                        messagesList.Add(new { role = "assistant", content = exchange.Response });
+                        userPromptBuilder.AppendLine($"Q: {exchange.Question}");
+                        userPromptBuilder.AppendLine($"R: {exchange.Response}");
+                        userPromptBuilder.AppendLine();
                     }
                 }
 
-                // Ajouter la question actuelle avec contexte
-                var userPrompt = string.IsNullOrWhiteSpace(contexte) 
-                    ? $@"QUESTION
--------------------
-{question}"
-                    : $@"CONTEXTE (extraits)
--------------------
-{contexte}
-
-QUESTION
--------------------
-{question}";
-
-                messagesList.Add(new { role = "user", content = userPrompt });
-
-                var requestBody = new
+                // Ajouter le contexte
+                if (!string.IsNullOrWhiteSpace(contexte))
                 {
-                    model = MODEL,
-                    messages = messagesList.ToArray(),
-                    temperature = 0.3,
-                    max_tokens = 1500
+                    userPromptBuilder.AppendLine("CONTEXTE (extraits)");
+                    userPromptBuilder.AppendLine("-------------------");
+                    userPromptBuilder.AppendLine(contexte);
+                    userPromptBuilder.AppendLine();
+                }
+
+                // Ajouter la question actuelle
+                userPromptBuilder.AppendLine("QUESTION");
+                userPromptBuilder.AppendLine("-------------------");
+                userPromptBuilder.AppendLine(question);
+
+                var userPrompt = userPromptBuilder.ToString();
+
+                // Utiliser le LLM service unifié (provider actuel)
+                var messages = new List<(string role, string content)>
+                {
+                    ("user", userPrompt)
                 };
+                var (success, result, error) = await GetCurrentLLM().ChatAsync(systemPrompt, messages);
 
-                var json = JsonSerializer.Serialize(requestBody);
-                var content = new StringContent(json, Encoding.UTF8, "application/json");
-
-                var response = await _httpClient.PostAsync(ENDPOINT, content);
-                var responseBody = await response.Content.ReadAsStringAsync();
-
-                if (!response.IsSuccessStatusCode)
-                {
-                    return response.StatusCode switch
-                    {
-                        System.Net.HttpStatusCode.Unauthorized => (false, "Erreur 401: Clé API invalide."),
-                        System.Net.HttpStatusCode.TooManyRequests => (false, "Erreur 429: Trop de requêtes. Veuillez réessayer plus tard."),
-                        System.Net.HttpStatusCode.InternalServerError => (false, "Erreur 500: Erreur serveur OpenAI."),
-                        _ => (false, $"Erreur {(int)response.StatusCode}: {response.ReasonPhrase}")
-                    };
-                }
-
-                using var document = JsonDocument.Parse(responseBody);
-                var root = document.RootElement;
-                
-                if (root.TryGetProperty("choices", out var choices) && choices.GetArrayLength() > 0)
-                {
-                    var messageContent = choices[0]
-                        .GetProperty("message")
-                        .GetProperty("content")
-                        .GetString();
-                    
-                    return (true, messageContent ?? "Aucun contenu retourné.");
-                }
-
-                return (false, "Format de réponse inattendu.");
-            }
-            catch (HttpRequestException ex)
-            {
-                return (false, $"Erreur réseau: {ex.Message}");
-            }
-            catch (JsonException ex)
-            {
-                return (false, $"Erreur de traitement de la réponse: {ex.Message}");
+                return (success, result ?? error ?? "Aucun contenu retourné.");
             }
             catch (Exception ex)
             {
@@ -263,7 +183,7 @@ QUESTION
         {
             if (!IsApiKeyConfigured())
             {
-                return (false, "", "Clé API OpenAI non configurée. Définissez la variable d'environnement OPENAI_API_KEY.");
+                return (false, "", "LLM non configuré. Vérifiez la configuration dans la barre LLM.");
             }
 
             if (string.IsNullOrWhiteSpace(prompt))
@@ -273,58 +193,23 @@ QUESTION
 
             try
             {
-                var requestBody = new
-                {
-                    model = MODEL,
-                    messages = new[]
-                    {
-                        new { role = "system", content = "Tu es un assistant IA médical professionnel et précis." },
-                        new { role = "user", content = prompt }
-                    },
-                    temperature = 0.3,
-                    max_tokens = maxTokens
-                };
-
-                var json = JsonSerializer.Serialize(requestBody);
-                var content = new StringContent(json, Encoding.UTF8, "application/json");
-
-                var response = await _httpClient.PostAsync(ENDPOINT, content);
-                var responseBody = await response.Content.ReadAsStringAsync();
-
-                if (!response.IsSuccessStatusCode)
-                {
-                    var errorMsg = response.StatusCode switch
-                    {
-                        System.Net.HttpStatusCode.Unauthorized => "Erreur 401: Clé API invalide.",
-                        System.Net.HttpStatusCode.TooManyRequests => "Erreur 429: Trop de requêtes. Veuillez réessayer plus tard.",
-                        System.Net.HttpStatusCode.InternalServerError => "Erreur 500: Erreur serveur OpenAI.",
-                        _ => $"Erreur {(int)response.StatusCode}: {response.ReasonPhrase}"
-                    };
-                    return (false, "", errorMsg);
-                }
-
-                using var document = JsonDocument.Parse(responseBody);
-                var root = document.RootElement;
+                var systemPrompt = BuildSystemPrompt();
                 
-                if (root.TryGetProperty("choices", out var choices) && choices.GetArrayLength() > 0)
+                // Utiliser le LLM service unifié (provider actuel)
+                var messages = new List<(string role, string content)>
                 {
-                    var messageContent = choices[0]
-                        .GetProperty("message")
-                        .GetProperty("content")
-                        .GetString();
-                    
-                    return (true, messageContent ?? "", null);
-                }
+                    ("user", prompt)
+                };
+                var (success, result, error) = await GetCurrentLLM().ChatAsync(systemPrompt, messages);
 
-                return (false, "", "Format de réponse inattendu.");
-            }
-            catch (HttpRequestException ex)
-            {
-                return (false, "", $"Erreur réseau: {ex.Message}");
-            }
-            catch (JsonException ex)
-            {
-                return (false, "", $"Erreur de traitement de la réponse: {ex.Message}");
+                if (success)
+                {
+                    return (true, result ?? "", null);
+                }
+                else
+                {
+                    return (false, "", error ?? result ?? "Erreur inconnue");
+                }
             }
             catch (Exception ex)
             {

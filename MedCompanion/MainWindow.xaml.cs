@@ -14,6 +14,7 @@ using System.Windows.Media;
 using MedCompanion.Commands;
 using MedCompanion.Models;
 using MedCompanion.Services;
+using MedCompanion.Services.LLM;
 using MedCompanion.Dialogs;
 
 namespace MedCompanion;
@@ -34,6 +35,11 @@ public partial class MainWindow : Window
     private readonly OrdonnanceService _ordonnanceService;
     private readonly SynthesisService _synthesisService;
     private readonly AppSettings _settings;
+    
+    // Services LLM
+    private LLMServiceFactory _llmFactory;
+    private LLMWarmupService _warmupService;
+    private ILLMService? _currentLLMService;
     
     // ViewModels MVVM (propriété publique pour binding XAML)
     public ViewModels.PatientSearchViewModel PatientSearchViewModel { get; }
@@ -153,7 +159,17 @@ Je vous remercie par avance pour votre collaboration et reste à votre dispositi
         
         _settings = new AppSettings();
         _pathService = new PathService();
-        _openAIService = new OpenAIService();
+        
+        // IMPORTANT: Initialiser le système LLM de manière synchrone d'abord
+        _llmFactory = new LLMServiceFactory(_settings);
+        _warmupService = new LLMWarmupService(_llmFactory, _settings);
+        
+        // Initialisation synchrone minimale pour éviter le null
+        _llmFactory.InitializeAsync().Wait();
+        _currentLLMService = _llmFactory.GetCurrentProvider();
+        _openAIService = new OpenAIService(_llmFactory); // Passer la factory pour changement dynamique
+        
+        // Maintenant on peut initialiser les services qui dépendent de _openAIService
         _storageService = new StorageService(_pathService);
         _contextLoader = new ContextLoader(_storageService);
         _parsingService = new ParsingService();
@@ -322,6 +338,227 @@ AttestationViewModel.CustomAttestationDialogRequested += (s, dialog) => {
         
         // Wire events
         WireSearchEvents();
+        
+        // Lancer le warm-up automatique
+        InitializeLLMSystem();
+    }
+    
+    // ===== SYSTÈME LLM =====
+    
+    private async void InitializeLLMSystem()
+    {
+        try
+        {
+            // La factory est déjà initialisée de manière synchrone dans le constructeur
+            // On lance juste le warm-up en arrière-plan
+            
+            // S'abonner aux événements de warm-up
+            _warmupService.StatusChanged += OnLLMWarmupStatusChanged;
+            
+            // Charger les modèles Ollama disponibles et peupler le ComboBox
+            await PopulateLLMComboBoxAsync();
+            
+            // Lancer le warm-up automatique en arrière-plan
+            _ = Task.Run(async () =>
+            {
+                await _warmupService.WarmupAsync();
+            });
+        }
+        catch (Exception ex)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                StatusTextBlock.Text = $"❌ Erreur initialisation LLM: {ex.Message}";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+            });
+        }
+    }
+    
+    private void OnLLMWarmupStatusChanged(object? sender, WarmupStatusEventArgs e)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            // Mettre à jour l'indicateur selon le statut
+            switch (e.Status)
+            {
+                case "initializing":
+                case "checking":
+                case "warming":
+                    LLMStatusIndicator.Background = new SolidColorBrush(Color.FromRgb(255, 193, 7)); // Orange
+                    LLMStatusIndicator.ToolTip = e.Message;
+                    break;
+                
+                case "ready":
+                    LLMStatusIndicator.Background = new SolidColorBrush(Color.FromRgb(76, 175, 80)); // Vert
+                    LLMStatusIndicator.ToolTip = e.Message;
+                    _currentLLMService = _llmFactory.GetCurrentProvider();
+                    break;
+                
+                case "error":
+                    LLMStatusIndicator.Background = new SolidColorBrush(Color.FromRgb(244, 67, 54)); // Rouge
+                    LLMStatusIndicator.ToolTip = e.Message;
+                    break;
+                
+                case "fallback":
+                case "warning":
+                    LLMStatusIndicator.Background = new SolidColorBrush(Color.FromRgb(255, 152, 0)); // Orange foncé
+                    LLMStatusIndicator.ToolTip = e.Message;
+                    break;
+            }
+            
+            // Mettre à jour le texte de statut
+            StatusTextBlock.Text = e.Message;
+            StatusTextBlock.Foreground = new SolidColorBrush(
+                e.Status == "ready" ? Colors.Green :
+                e.Status == "error" ? Colors.Red :
+                Colors.Blue
+            );
+        });
+    }
+    
+    private async Task PopulateLLMComboBoxAsync()
+    {
+        try
+        {
+            LLMModelCombo.Items.Clear();
+            
+            // Vérifier si Ollama est disponible
+            var ollamaAvailable = await _llmFactory.IsOllamaAvailableAsync();
+            
+            if (ollamaAvailable)
+            {
+                // Récupérer les modèles Ollama
+                var ollamaModels = await _llmFactory.GetAvailableOllamaModelsAsync();
+                
+                if (ollamaModels.Any())
+                {
+                    // Ajouter header LOCAL
+                    var localHeader = new ComboBoxItem
+                    {
+                        Content = "🖥️ LOCAL (Ollama)",
+                        IsEnabled = false,
+                        FontWeight = FontWeights.Bold,
+                        Foreground = new SolidColorBrush(Color.FromRgb(76, 175, 80))
+                    };
+                    LLMModelCombo.Items.Add(localHeader);
+                    
+                    // Ajouter chaque modèle Ollama
+                    foreach (var model in ollamaModels)
+                    {
+                        var item = new ComboBoxItem
+                        {
+                            Content = $"  {model}",
+                            Tag = new { Provider = "Ollama", Model = model }
+                        };
+                        LLMModelCombo.Items.Add(item);
+                    }
+                    
+                    // Séparateur
+                    var separator = new ComboBoxItem
+                    {
+                        Content = "─────────────",
+                        IsEnabled = false
+                    };
+                    LLMModelCombo.Items.Add(separator);
+                }
+            }
+            
+            // Ajouter header CLOUD
+            var cloudHeader = new ComboBoxItem
+            {
+                Content = "☁️ CLOUD (OpenAI)",
+                IsEnabled = false,
+                FontWeight = FontWeights.Bold,
+                Foreground = new SolidColorBrush(Color.FromRgb(52, 152, 219))
+            };
+            LLMModelCombo.Items.Add(cloudHeader);
+            
+            // Ajouter OpenAI
+            var openAIItem = new ComboBoxItem
+            {
+                Content = $"  {_settings.OpenAIModel}",
+                Tag = new { Provider = "OpenAI", Model = _settings.OpenAIModel }
+            };
+            LLMModelCombo.Items.Add(openAIItem);
+            
+            // Sélectionner le modèle actuel selon la config
+            SelectCurrentModel();
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"⚠️ Erreur chargement modèles: {ex.Message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Orange);
+        }
+    }
+    
+    private void SelectCurrentModel()
+    {
+        foreach (var item in LLMModelCombo.Items)
+        {
+            if (item is ComboBoxItem comboItem && comboItem.Tag != null)
+            {
+                var tag = comboItem.Tag as dynamic;
+                if (tag.Provider == _settings.LLMProvider && 
+                    (_settings.LLMProvider == "OpenAI" || tag.Model == _settings.OllamaModel))
+                {
+                    LLMModelCombo.SelectedItem = comboItem;
+                    return;
+                }
+            }
+        }
+    }
+    
+    private async void LLMModelCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (LLMModelCombo.SelectedItem is not ComboBoxItem selectedItem || selectedItem.Tag == null)
+            return;
+        
+        try
+        {
+            var tag = selectedItem.Tag as dynamic;
+            var provider = tag.Provider as string;
+            var model = tag.Model as string;
+            
+            // Indicateur en orange pendant le changement
+            LLMStatusIndicator.Background = new SolidColorBrush(Color.FromRgb(255, 193, 7));
+            LLMStatusIndicator.ToolTip = $"Changement vers {provider} ({model})...";
+            
+            StatusTextBlock.Text = $"⏳ Changement vers {provider} ({model})...";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
+            
+            // Effectuer le changement avec warm-up
+            var (success, message) = await _llmFactory.SwitchProviderAsync(provider, model);
+            
+            if (success)
+            {
+                _currentLLMService = _llmFactory.GetCurrentProvider();
+                
+                LLMStatusIndicator.Background = new SolidColorBrush(Color.FromRgb(76, 175, 80)); // Vert
+                LLMStatusIndicator.ToolTip = message;
+                
+                StatusTextBlock.Text = message;
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
+            }
+            else
+            {
+                LLMStatusIndicator.Background = new SolidColorBrush(Color.FromRgb(244, 67, 54)); // Rouge
+                LLMStatusIndicator.ToolTip = message;
+                
+                StatusTextBlock.Text = $"❌ {message}";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+                
+                // Revenir à la sélection précédente
+                SelectCurrentModel();
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"❌ Erreur: {ex.Message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+            
+            LLMStatusIndicator.Background = new SolidColorBrush(Color.FromRgb(244, 67, 54));
+            LLMStatusIndicator.ToolTip = $"Erreur: {ex.Message}";
+        }
     }
 
     // ===== INITIALISATION =====
@@ -368,6 +605,7 @@ AttestationViewModel.CustomAttestationDialogRequested += (s, dialog) => {
         ChatSendBtn.Click += ChatSendBtn_Click;
         
         // Échanges sauvegardés
+        SavedExchangesList.SelectionChanged += SavedExchangesList_SelectionChanged;
         ViewSavedExchangeBtn.Click += ViewSavedExchangeBtn_Click;
         DeleteSavedExchangeBtn.Click += DeleteSavedExchangeBtn_Click;
         
@@ -493,6 +731,11 @@ AttestationViewModel.CustomAttestationDialogRequested += (s, dialog) => {
         SupprimerAttestationButton.Visibility = Visibility.Collapsed;
         ImprimerAttestationButton.Visibility = Visibility.Collapsed;
         
+        // Masquer les boutons des échanges sauvegardés
+        ViewSavedExchangeBtn.Visibility = Visibility.Collapsed;
+        LetterFromChatBtn.Visibility = Visibility.Collapsed;
+        DeleteSavedExchangeBtn.Visibility = Visibility.Collapsed;
+        
         // Message de bienvenue dans le chat pour le nouveau patient
         AddChatMessage("Système", "💬 Nouvelle conversation démarrée. Posez vos questions sur ce patient.", Colors.Gray);
     }
@@ -594,29 +837,63 @@ AttestationViewModel.CustomAttestationDialogRequested += (s, dialog) => {
         messageGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         messageGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         
-        // Créer un TextBox éditable au lieu d'un TextBlock
-        var messageBox = new TextBox
+        // DIFFÉRENCIER messages IA (formatage riche) vs messages utilisateur (texte simple)
+        if (author == "IA" || author == "📖 IA (archivé)")
         {
-            TextWrapping = TextWrapping.Wrap,
-            Padding = new Thickness(8),
-            FontFamily = new FontFamily("Segoe UI Emoji, Segoe UI, Arial"),
-            IsReadOnly = false, // ÉDITABLE
-            AcceptsReturn = true, // Permet les retours à la ligne
-            BorderThickness = new Thickness(0),
-            Background = new SolidColorBrush(Colors.Transparent),
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            FontSize = 12
-        };
+            // Messages IA → RichTextBox avec formatage Markdown
+            var richTextBox = new RichTextBox
+            {
+                IsReadOnly = false,
+                BorderThickness = new Thickness(0),
+                Background = new SolidColorBrush(Colors.Transparent),
+                Padding = new Thickness(8),
+                FontFamily = new FontFamily("Segoe UI, Arial"),
+                FontSize = 12,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+            };
+            
+            try
+            {
+                // Convertir Markdown en FlowDocument formaté
+                richTextBox.Document = MarkdownFlowDocumentConverter.MarkdownToFlowDocument(message);
+            }
+            catch
+            {
+                // En cas d'erreur, afficher en texte brut
+                var doc = new FlowDocument();
+                doc.Blocks.Add(new Paragraph(new Run(message)));
+                richTextBox.Document = doc;
+            }
+            
+            Grid.SetColumn(richTextBox, 0);
+            messageGrid.Children.Add(richTextBox);
+        }
+        else
+        {
+            // Messages utilisateur/système → TextBox éditable (comportement actuel)
+            var messageBox = new TextBox
+            {
+                TextWrapping = TextWrapping.Wrap,
+                Padding = new Thickness(8),
+                FontFamily = new FontFamily("Segoe UI Emoji, Segoe UI, Arial"),
+                IsReadOnly = false, // ÉDITABLE
+                AcceptsReturn = true, // Permet les retours à la ligne
+                BorderThickness = new Thickness(0),
+                Background = new SolidColorBrush(Colors.Transparent),
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                FontSize = 12
+            };
 
-        // Construire le texte complet avec en-tête et message
-        var fullText = $"{author}\n{message}";
-        messageBox.Text = fullText;
-        
-        // Stocker l'auteur et la couleur dans le Tag pour formatage ultérieur si nécessaire
-        messageBox.Tag = new { Author = author, Color = color };
-        
-        Grid.SetColumn(messageBox, 0);
-        messageGrid.Children.Add(messageBox);
+            // Construire le texte complet avec en-tête et message
+            var fullText = $"{author}\n{message}";
+            messageBox.Text = fullText;
+            
+            // Stocker l'auteur et la couleur dans le Tag pour formatage ultérieur si nécessaire
+            messageBox.Tag = new { Author = author, Color = color };
+            
+            Grid.SetColumn(messageBox, 0);
+            messageGrid.Children.Add(messageBox);
+        }
         
         // Ajouter bouton "💾" seulement pour les messages IA
         if (author == "IA" && _chatHistory.Count > 0)

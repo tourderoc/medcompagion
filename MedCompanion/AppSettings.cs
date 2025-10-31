@@ -17,5 +17,13 @@ namespace MedCompanion
         // Signature numérique
         public bool EnableDigitalSignature { get; set; } = true;
         public string SignatureImagePath { get; set; } = "Assets/signature.png";
+        
+        // Configuration LLM
+        public string LLMProvider { get; set; } = "OpenAI"; // "OpenAI" ou "Ollama"
+        public string OllamaBaseUrl { get; set; } = "http://localhost:11434";
+        public string OllamaModel { get; set; } = "llama3.2:latest";
+        public string OpenAIModel { get; set; } = "gpt-4o-mini";
+        public bool EnableAutoWarmup { get; set; } = true;
+        public int WarmupTimeoutSeconds { get; set; } = 10;
     }
 }

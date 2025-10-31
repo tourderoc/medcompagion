@@ -1262,6 +1262,20 @@ private void OnNoteStatusChanged(object sender, string message)
     }
     
     /// <summary>
+    /// Gère la sélection dans la liste des échanges sauvegardés
+    /// Affiche/masque les boutons selon qu'un échange est sélectionné ou non
+    /// </summary>
+    private void SavedExchangesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        bool hasSelection = SavedExchangesList.SelectedItem != null;
+        
+        // Afficher les boutons uniquement si un échange est sélectionné
+        ViewSavedExchangeBtn.Visibility = hasSelection ? Visibility.Visible : Visibility.Collapsed;
+        LetterFromChatBtn.Visibility = hasSelection ? Visibility.Visible : Visibility.Collapsed;
+        DeleteSavedExchangeBtn.Visibility = hasSelection ? Visibility.Visible : Visibility.Collapsed;
+    }
+    
+    /// <summary>
     /// Génère un courrier à partir d'une conversation sauvegardée
     /// </summary>
     private async void LetterFromChatBtn_Click(object sender, RoutedEventArgs e)
@@ -1321,11 +1335,14 @@ private void OnNoteStatusChanged(object sender, string message)
                 LetterEditText.Background = new SolidColorBrush(Colors.White);
                 LetterEditText.Document = MarkdownFlowDocumentConverter.MarkdownToFlowDocument(markdown);
                 
-                // Activer bouton sauvegarder
-                ModifierLetterButton.Visibility = Visibility.Collapsed;
-                SupprimerLetterButton.Visibility = Visibility.Collapsed;
-                SauvegarderLetterButton.IsEnabled = true;
-                ImprimerLetterButton.Visibility = Visibility.Collapsed;
+            // Activer bouton sauvegarder
+            ModifierLetterButton.Visibility = Visibility.Collapsed;
+            SupprimerLetterButton.Visibility = Visibility.Collapsed;
+            AnnulerLetterButton.Visibility = Visibility.Collapsed;
+            SauvegarderLetterButton.Visibility = Visibility.Visible;
+            SauvegarderLetterButton.IsEnabled = true;
+            SauvegarderLetterButton.Background = new SolidColorBrush(Color.FromRgb(39, 174, 96)); // Vert
+            ImprimerLetterButton.Visibility = Visibility.Collapsed;
                 
                 StatusTextBlock.Text = "✅ Courrier généré depuis la conversation - Vous pouvez le modifier puis sauvegarder";
                 StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
