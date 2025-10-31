@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using MedCompanion.Models;
 
 namespace MedCompanion.Services
 {
@@ -182,6 +184,229 @@ EXEMPLES DE VARIABLES :
             }
 
             return (true, string.Empty);
+        }
+
+        // ========== NOUVELLES MÉTHODES POUR LE SYSTÈME MCC ==========
+
+        /// <summary>
+        /// Analyse la sémantique d'un document médical avec l'IA
+        /// Identifie le ton, le public cible, la tranche d'âge, le type de document, les mots-clés et la structure
+        /// </summary>
+        public async Task<(bool success, SemanticAnalysis analysis, string error)> 
+            AnalyzeDocumentSemantic(string documentText)
+        {
+            if (string.IsNullOrWhiteSpace(documentText))
+            {
+                return (false, null, "Le document est vide.");
+            }
+
+            try
+            {
+                var systemPrompt = @"Tu es un expert en analyse de documents médicaux.
+Analyse ce document et identifie :
+
+1. **TON** : formel / bienveillant / technique / institutionnel
+2. **PUBLIC** : ecole / parents / medecin / MDPH / autre institution
+3. **TRANCHE D'ÂGE** : 0-3 / 3-6 / 6-12 / 12-18 / adulte
+4. **TYPE** : courrier / attestation / compte-rendu / note / certificat
+5. **MOTS-CLÉS CLINIQUES** : Liste des termes médicaux importants
+6. **SECTIONS** : Structure du document (en-tête, contexte, recommandations, etc.)
+
+FORMAT DE RÉPONSE (JSON uniquement, sans texte avant ou après) :
+{
+  ""tone"": ""formel_bienveillant"",
+  ""audience"": ""ecole"",
+  ""age_group"": ""6-12"",
+  ""doc_type"": ""courrier"",
+  ""clinical_keywords"": [""TDAH"", ""aménagements"", ""PAP""],
+  ""sections"": {
+    ""intro"": ""présentation du contexte"",
+    ""diagnostic"": ""éléments cliniques"",
+    ""recommandations"": ""préconisations pratiques""
+  }
+}";
+
+                var userPrompt = $"DOCUMENT À ANALYSER :\n\n{documentText}";
+
+                var (success, result) = await _openAIService.ChatAvecContexteAsync(
+                    string.Empty,
+                    userPrompt,
+                    null,
+                    systemPrompt
+                );
+
+                if (!success)
+                {
+                    return (false, null, result);
+                }
+
+                // Nettoyer la réponse (enlever les ```json si présents)
+                var cleanedResult = result.Trim();
+                if (cleanedResult.StartsWith("```json"))
+                {
+                    cleanedResult = cleanedResult.Substring(7);
+                }
+                if (cleanedResult.StartsWith("```"))
+                {
+                    cleanedResult = cleanedResult.Substring(3);
+                }
+                if (cleanedResult.EndsWith("```"))
+                {
+                    cleanedResult = cleanedResult.Substring(0, cleanedResult.Length - 3);
+                }
+                cleanedResult = cleanedResult.Trim();
+
+                // Parser le JSON
+                var options = new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                };
+
+                var analysis = JsonSerializer.Deserialize<SemanticAnalysis>(cleanedResult, options);
+
+                if (analysis == null)
+                {
+                    return (false, null, "Impossible de parser l'analyse sémantique.");
+                }
+
+                return (true, analysis, string.Empty);
+            }
+            catch (JsonException ex)
+            {
+                return (false, null, $"Erreur de parsing JSON : {ex.Message}");
+            }
+            catch (Exception ex)
+            {
+                return (false, null, $"Erreur lors de l'analyse sémantique : {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Génère un MCC complet à partir d'un exemple de document
+        /// Combine l'extraction de template ET l'analyse sémantique
+        /// </summary>
+        public async Task<(bool success, MCCModel mcc, string error)>
+            GenerateMCCFromExample(string exampleDocument)
+        {
+            if (string.IsNullOrWhiteSpace(exampleDocument))
+            {
+                return (false, null, "Le document exemple est vide.");
+            }
+
+            try
+            {
+                // Étape 1 : Extraire le template (méthode existante)
+                var (extractSuccess, template, name, variables, extractError) = 
+                    await ExtractTemplateFromExample(exampleDocument);
+
+                if (!extractSuccess)
+                {
+                    return (false, null, $"Erreur extraction template : {extractError}");
+                }
+
+                // Étape 2 : Analyser la sémantique (NOUVELLE méthode)
+                var (analyzeSuccess, semantic, analyzeError) = 
+                    await AnalyzeDocumentSemantic(exampleDocument);
+
+                if (!analyzeSuccess)
+                {
+                    return (false, null, $"Erreur analyse sémantique : {analyzeError}");
+                }
+
+                // Étape 3 : Créer le MCC complet
+                var mcc = new MCCModel
+                {
+                    Id = GenerateMCCId(name, semantic),
+                    Name = name,
+                    Version = 1,
+                    Created = DateTime.Now,
+                    LastModified = DateTime.Now,
+                    Semantic = semantic,
+                    TemplateMarkdown = template,
+                    PromptTemplate = GeneratePromptFromTemplate(template, semantic),
+                    Keywords = semantic.ClinicalKeywords ?? new List<string>(),
+                    Status = MCCStatus.Active,
+                    UsageCount = 0,
+                    AverageRating = 0.0,
+                    TotalRatings = 0
+                };
+
+                return (true, mcc, string.Empty);
+            }
+            catch (Exception ex)
+            {
+                return (false, null, $"Erreur lors de la génération MCC : {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Génère un ID unique pour un MCC basé sur son nom et sa sémantique
+        /// </summary>
+        private string GenerateMCCId(string name, SemanticAnalysis semantic)
+        {
+            // Format: doctype_audience_agegroup_randomid
+            var docType = semantic?.DocType ?? "document";
+            var audience = semantic?.Audience ?? "general";
+            var ageGroup = semantic?.AgeGroup ?? "all";
+            var randomPart = Guid.NewGuid().ToString("N").Substring(0, 8);
+
+            var sanitizedDocType = SanitizeForId(docType);
+            var sanitizedAudience = SanitizeForId(audience);
+            var sanitizedAgeGroup = SanitizeForId(ageGroup);
+
+            return $"{sanitizedDocType}_{sanitizedAudience}_{sanitizedAgeGroup}_{randomPart}";
+        }
+
+        /// <summary>
+        /// Nettoie une chaîne pour l'utiliser dans un ID
+        /// </summary>
+        private string SanitizeForId(string input)
+        {
+            if (string.IsNullOrWhiteSpace(input))
+                return "unknown";
+
+            return Regex.Replace(input.ToLower(), @"[^a-z0-9]", "");
+        }
+
+        /// <summary>
+        /// Génère un prompt optimisé à partir d'un template et de son analyse sémantique
+        /// Ce prompt sera utilisé pour générer des documents similaires
+        /// </summary>
+        private string GeneratePromptFromTemplate(string template, SemanticAnalysis semantic)
+        {
+            var promptBuilder = new System.Text.StringBuilder();
+
+            promptBuilder.AppendLine("CONTEXTE PATIENT (extraits récents)");
+            promptBuilder.AppendLine("----");
+            promptBuilder.AppendLine("{{Contexte}}");
+            promptBuilder.AppendLine();
+            promptBuilder.AppendLine("DEMANDE");
+            promptBuilder.AppendLine("----");
+            promptBuilder.AppendLine("{{User_Request}}");
+            promptBuilder.AppendLine();
+            promptBuilder.AppendLine("STRUCTURE OBLIGATOIRE");
+            promptBuilder.AppendLine("----");
+
+            // Ajouter des informations sémantiques dans le prompt
+            if (semantic != null)
+            {
+                promptBuilder.AppendLine($"Type de document : {semantic.DocType}");
+                promptBuilder.AppendLine($"Public cible : {semantic.Audience}");
+                promptBuilder.AppendLine($"Ton à adopter : {semantic.Tone}");
+                promptBuilder.AppendLine();
+            }
+
+            promptBuilder.AppendLine("Template à suivre :");
+            promptBuilder.AppendLine(template);
+            promptBuilder.AppendLine();
+            promptBuilder.AppendLine("CONTRAINTES DE STYLE");
+            promptBuilder.AppendLine("----");
+            promptBuilder.AppendLine("- Adapter le contenu au contexte patient fourni");
+            promptBuilder.AppendLine("- Conserver la structure et le format du template");
+            promptBuilder.AppendLine("- NE PAS inclure de date ni de signature");
+            promptBuilder.AppendLine("- Être précis et éviter les redondances");
+
+            return promptBuilder.ToString();
         }
     }
 }
