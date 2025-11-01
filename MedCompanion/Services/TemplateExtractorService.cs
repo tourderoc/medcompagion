@@ -202,31 +202,74 @@ EXEMPLES DE VARIABLES :
 
             try
             {
-                var systemPrompt = @"Tu es un expert en analyse de documents médicaux.
-Analyse ce document et identifie :
+                var systemPrompt = @"Analyse attentivement ce document médical ou éducatif et extrait un maximum de mots-clés pertinents.
 
-1. **TON** : formel / bienveillant / technique / institutionnel
-2. **PUBLIC** : ecole / parents / medecin / MDPH / autre institution
-3. **TRANCHE D'ÂGE** : 0-3 / 3-6 / 6-12 / 12-18 / adulte
-4. **TYPE** : courrier / attestation / compte-rendu / note / certificat
-5. **MOTS-CLÉS CLINIQUES** : Liste des termes médicaux importants
-6. **SECTIONS** : Structure du document (en-tête, contexte, recommandations, etc.)
+Renvoie un JSON structuré contenant les champs suivants :
 
-FORMAT DE RÉPONSE (JSON uniquement, sans texte avant ou après) :
 {
-  ""tone"": ""formel_bienveillant"",
-  ""audience"": ""ecole"",
-  ""age_group"": ""6-12"",
-  ""doc_type"": ""courrier"",
-  ""clinical_keywords"": [""TDAH"", ""aménagements"", ""PAP""],
-  ""sections"": {
-    ""intro"": ""présentation du contexte"",
-    ""diagnostic"": ""éléments cliniques"",
-    ""recommandations"": ""préconisations pratiques""
+  ""doc_type"": ""courrier | attestation | note | synthese | rapport"",
+  ""public"": ""parents | ecole | medecin | institution | juge | mixte"",
+  ""tone"": ""bienveillant | clinique | administratif | pedagogique | formel"",
+  ""age_group"": ""0-3 | 3-6 | 6-11 | 12-15 | 16+"",
+  ""detail_level"": ""bref | complet | analytique"",
+  ""context_summary"": ""Résumé en 2 phrases du contexte global (famille, école, difficultés)"",
+  ""themes"": [15-20 thèmes MINIMUM couvrant TOUS les aspects du document : aspects cognitifs, émotionnels, comportementaux, éducatifs, sociaux, familiaux, médicaux, développementaux...],
+  ""keywords"": {
+      ""a_utiliser"": [20-30 mots-clés MINIMUM à utiliser : termes techniques, concepts pédagogiques, qualités, compétences, stratégies, outils, approches positives, forces, capacités...],
+      ""a_eviter"": [15-20 mots MINIMUM à éviter : termes stigmatisants, pathologiques, négatifs, diagnostics réducteurs...]
+  },
+  ""style"": {
+      ""longueur"": ""court | moyen | long"",
+      ""phrases_moyennes"": ""nombre approximatif de mots par phrase"",
+      ""structure_richesse"": ""faible | moyenne | elevee""
+  },
+  ""meta"": {
+      ""semantic_confidence"": ""0.0 - 1.0"",
+      ""detected_language"": ""fr"",
+      ""source"": ""TemplateExtractor""
   }
-}";
+}
 
-                var userPrompt = $"DOCUMENT À ANALYSER :\n\n{documentText}";
+INSTRUCTIONS IMPORTANTES pour les mots-clés :
+- Sois EXHAUSTIF : extrais au minimum 15-20 thèmes et 20-30 mots-clés à utiliser
+- Catégories à couvrir : cognitif, émotionnel, comportemental, social, familial, scolaire, médical, développemental
+- Pour ""a_utiliser"" : inclus termes techniques (attention soutenue, mémoire de travail...), concepts pédagogiques (différenciation, PAI...), qualités (persévérance, créativité...), compétences, stratégies d'adaptation
+- Pour ""a_eviter"" : inclus termes stigmatisants, diagnostics réducteurs, vocabulaire négatif
+
+Réponds uniquement en JSON valide et complet, sans texte explicatif.";
+
+                var userPrompt = $@"Analyse attentivement ce document médical ou éducatif.
+
+Renvoie un JSON structuré contenant les champs suivants :
+
+{{
+  ""doc_type"": ""courrier | attestation | note | synthese | rapport"",
+  ""public"": ""parents | ecole | medecin | institution | juge | mixte"",
+  ""tone"": ""bienveillant | clinique | administratif | pedagogique | formel"",
+  ""age_group"": ""0-3 | 3-6 | 6-11 | 12-15 | 16+"",
+  ""detail_level"": ""bref | complet | analytique"",
+  ""context_summary"": ""Résumé en 2 phrases du contexte global (famille, école, difficultés)"",
+  ""themes"": [""attention"", ""anxiete"", ""regulation_emotionnelle"", ""socialisation"", ...],
+  ""keywords"": {{
+      ""a_utiliser"": [""bienveillance"", ""cadre"", ""progression"", ...],
+      ""a_eviter"": [""trouble"", ""pathologie"", ""deficience"", ...]
+  }},
+  ""style"": {{
+      ""longueur"": ""court | moyen | long"",
+      ""phrases_moyennes"": ""nombre approximatif de mots par phrase"",
+      ""structure_richesse"": ""faible | moyenne | elevee""
+  }},
+  ""meta"": {{
+      ""semantic_confidence"": ""0.0 - 1.0"",
+      ""detected_language"": ""fr"",
+      ""source"": ""TemplateExtractor""
+  }}
+}}
+
+Réponds uniquement en JSON valide et complet, sans texte explicatif.
+
+DOCUMENT À ANALYSER :
+{documentText}";
 
                 var (success, result) = await _openAIService.ChatAvecContexteAsync(
                     string.Empty,
@@ -282,6 +325,118 @@ FORMAT DE RÉPONSE (JSON uniquement, sans texte avant ou après) :
         }
 
         /// <summary>
+        /// Analyse la structure d'un template médical avec l'IA
+        /// Identifie les sections logiques et leur contenu typique
+        /// Cette analyse se fait sur le TEMPLATE (avec {{Variables}}) pour éviter les biais liés aux données spécifiques
+        /// </summary>
+        public async Task<(bool success, Dictionary<string, string> sections, string error)> 
+            AnalyzeTemplateStructure(string templateContent)
+        {
+            if (string.IsNullOrWhiteSpace(templateContent))
+            {
+                return (false, null, "Le template est vide.");
+            }
+
+            try
+            {
+                var systemPrompt = @"Tu es un expert en analyse de documents médicaux. 
+                
+Analyse ce TEMPLATE de document médical (avec des {{Variables}}) et identifie sa STRUCTURE LOGIQUE.
+
+Renvoie un JSON avec un objet ""sections"" contenant les grandes sections du document :
+
+{
+  ""sections"": {
+    ""Nom_Section_1"": ""Description détaillée du rôle et du contenu typique de cette section"",
+    ""Nom_Section_2"": ""Description détaillée du rôle et du contenu typique de cette section""
+  }
+}
+
+INSTRUCTIONS IMPORTANTES :
+1. Identifie les grandes sections logiques (Introduction, Contexte familial, Observations cliniques, Diagnostic, Recommandations, Suivi pédagogique, Conclusion, etc.)
+2. Adapte les noms de sections au type de document analysé
+3. Pour chaque section, fournis une description détaillée (2-3 phrases) expliquant :
+   - Son rôle dans le document
+   - Le type d'informations qu'elle contient
+   - Son importance pour le lecteur
+4. Ignore les {{Variables}} - concentre-toi sur la STRUCTURE et l'ORGANISATION
+5. Liste les sections dans l'ordre où elles apparaissent dans le template
+
+EXEMPLES de descriptions détaillées :
+- ""Contexte familial"": ""Présente la situation familiale et l'environnement de l'enfant. Décrit la composition de la famille, les relations entre membres, et les facteurs contextuels importants. Cette section aide à comprendre le cadre de vie et les ressources disponibles.""
+- ""Observations cliniques"": ""Détaille les observations faites lors des consultations. Inclut les comportements observés, les interactions sociales, les capacités cognitives et émotionnelles. Ces observations constituent la base factuelle du diagnostic.""
+
+Réponds uniquement en JSON valide et complet, sans texte explicatif.";
+
+                var userPrompt = $@"Analyse la structure de ce template médical et identifie ses sections logiques :
+
+{templateContent}
+
+Réponds en JSON avec l'objet ""sections"" contenant les sections identifiées et leur description détaillée.";
+
+                var (success, result) = await _openAIService.ChatAvecContexteAsync(
+                    string.Empty,
+                    userPrompt,
+                    null,
+                    systemPrompt
+                );
+
+                if (!success)
+                {
+                    return (false, null, result);
+                }
+
+                // Nettoyer la réponse
+                var cleanedResult = result.Trim();
+                if (cleanedResult.StartsWith("```json"))
+                {
+                    cleanedResult = cleanedResult.Substring(7);
+                }
+                if (cleanedResult.StartsWith("```"))
+                {
+                    cleanedResult = cleanedResult.Substring(3);
+                }
+                if (cleanedResult.EndsWith("```"))
+                {
+                    cleanedResult = cleanedResult.Substring(0, cleanedResult.Length - 3);
+                }
+                cleanedResult = cleanedResult.Trim();
+
+                // Parser le JSON
+                var options = new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                };
+
+                var jsonDoc = JsonDocument.Parse(cleanedResult);
+                var sections = new Dictionary<string, string>();
+                
+                if (jsonDoc.RootElement.TryGetProperty("sections", out var sectionsElement))
+                {
+                    foreach (var section in sectionsElement.EnumerateObject())
+                    {
+                        sections[section.Name] = section.Value.GetString() ?? "";
+                    }
+                }
+
+                if (sections.Count == 0)
+                {
+                    return (false, null, "Aucune section détectée dans le template.");
+                }
+
+                return (true, sections, string.Empty);
+            }
+            catch (JsonException ex)
+            {
+                return (false, null, $"Erreur de parsing JSON : {ex.Message}");
+            }
+            catch (Exception ex)
+            {
+                return (false, null, $"Erreur lors de l'analyse structurelle : {ex.Message}");
+            }
+        }
+
+        /// <summary>
         /// Génère un MCC complet à partir d'un exemple de document
         /// Combine l'extraction de template ET l'analyse sémantique
         /// </summary>
@@ -295,25 +450,40 @@ FORMAT DE RÉPONSE (JSON uniquement, sans texte avant ou après) :
 
             try
             {
-                // Étape 1 : Extraire le template (méthode existante)
-                var (extractSuccess, template, name, variables, extractError) = 
-                    await ExtractTemplateFromExample(exampleDocument);
-
-                if (!extractSuccess)
-                {
-                    return (false, null, $"Erreur extraction template : {extractError}");
-                }
-
-                // Étape 2 : Analyser la sémantique (NOUVELLE méthode)
-                var (analyzeSuccess, semantic, analyzeError) = 
+                // PHASE 1 : ANALYSE SÉMANTIQUE (sur document original)
+                // Identifie le ton, public cible, mots-clés, etc.
+                var (semanticSuccess, semantic, semanticError) = 
                     await AnalyzeDocumentSemantic(exampleDocument);
 
-                if (!analyzeSuccess)
+                if (!semanticSuccess)
                 {
-                    return (false, null, $"Erreur analyse sémantique : {analyzeError}");
+                    return (false, null, $"Erreur Phase 1 (sémantique) : {semanticError}");
                 }
 
-                // Étape 3 : Créer le MCC complet
+                // PHASE 2 : EXTRACTION TEMPLATE (sur document original)
+                // Extrait les variables et crée le template avec {{Variables}}
+                var (templateSuccess, template, name, variables, templateError) = 
+                    await ExtractTemplateFromExample(exampleDocument);
+
+                if (!templateSuccess)
+                {
+                    return (false, null, $"Erreur Phase 2 (template) : {templateError}");
+                }
+
+                // PHASE 3 : ANALYSE STRUCTURELLE (sur le TEMPLATE créé)
+                // Identifie les sections logiques sans biais des données spécifiques
+                var (structureSuccess, sections, structureError) = 
+                    await AnalyzeTemplateStructure(template);
+
+                if (!structureSuccess)
+                {
+                    return (false, null, $"Erreur Phase 3 (structure) : {structureError}");
+                }
+
+                // FUSION : Ajouter les sections détectées dans l'analyse sémantique
+                semantic.Sections = sections;
+
+                // Créer le MCC complet en combinant les trois analyses
                 var mcc = new MCCModel
                 {
                     Id = GenerateMCCId(name, semantic),

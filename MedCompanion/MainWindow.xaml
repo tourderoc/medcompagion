@@ -3148,7 +3148,9 @@
                                                                         <Separator Grid.Row="1" Background="#E0E0E0"/>
                                                                         
                                                                         <!-- Template -->
-                                                                        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                                                                        <ScrollViewer Grid.Row="2" 
+                                                                                     VerticalScrollBarVisibility="Auto"
+                                                                                     HorizontalScrollBarVisibility="Disabled">
                                                                             <TextBox x:Name="TemplatePreviewTextBox" 
                                                                                     AcceptsReturn="True" 
                                                                                     TextWrapping="Wrap" 
@@ -3157,7 +3159,9 @@
                                                                                     FontFamily="Consolas"
                                                                                     BorderThickness="0" 
                                                                                     Padding="6"
-                                                                                    Background="Transparent"/>
+                                                                                    Background="Transparent"
+                                                                                    VerticalScrollBarVisibility="Disabled"
+                                                                                    HorizontalScrollBarVisibility="Disabled"/>
                                                                         </ScrollViewer>
                                                                     </Grid>
                                                                 </Border>
@@ -3272,9 +3276,9 @@
                                                                                 <StackPanel Orientation="Horizontal" Margin="0,3">
                                                                                     <TextBlock Text="• " FontWeight="Bold" FontSize="10"/>
                                                                                     <TextBlock FontSize="10">
-                                                                                        <Run Text="{Binding Key}" FontWeight="SemiBold"/>
+                                                                                        <Run Text="{Binding Key, Mode=OneWay}" FontWeight="SemiBold"/>
                                                                                         <Run Text=" : "/>
-                                                                                        <Run Text="{Binding Value}"/>
+                                                                                        <Run Text="{Binding Value, Mode=OneWay}"/>
                                                                                     </TextBlock>
                                                                                 </StackPanel>
                                                                             </DataTemplate>

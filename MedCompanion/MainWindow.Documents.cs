@@ -638,7 +638,12 @@ public partial class MainWindow : Window
                 _currentEditingFilePath = null;
                 ModifierLetterButton.Visibility = Visibility.Collapsed;
                 SupprimerLetterButton.Visibility = Visibility.Collapsed;
+                ImprimerLetterButton.Visibility = Visibility.Collapsed;
+                
+                // CORRECTION : Afficher et activer le bouton Sauvegarder
+                SauvegarderLetterButton.Visibility = Visibility.Visible;
                 SauvegarderLetterButton.IsEnabled = true;
+                SauvegarderLetterButton.Background = new SolidColorBrush(Color.FromRgb(39, 174, 96)); // Vert
                 
                 // ÉTAPE 2 : Détecter les informations manquantes
                 var (hasMissing, missingFields, availableInfo) = _letterService.DetectMissingInfo(
@@ -892,13 +897,77 @@ public partial class MainWindow : Window
         try
         {
             AnalyzeLetterBtn.IsEnabled = false;
-            StatusTextBlock.Text = "⏳ Analyse IA en cours (extraction + sémantique)...";
+            
+            // PHASE 1 : Analyse sémantique
+            StatusTextBlock.Text = "⏳ Phase 1/3 : Analyse sémantique...";
             StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
             
-            // 🆕 Utiliser la nouvelle méthode qui retourne MCCModel complet
-            var (success, mcc, error) = await _templateExtractor.GenerateMCCFromExample(exampleLetter);
+            var (semanticSuccess, semantic, semanticError) = 
+                await _templateExtractor.AnalyzeDocumentSemantic(exampleLetter);
             
-            if (success && mcc != null)
+            if (!semanticSuccess)
+            {
+                MessageBox.Show($"Erreur Phase 1 :\n\n{semanticError}", "Erreur", 
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+                StatusTextBlock.Text = $"❌ Erreur sémantique: {semanticError}";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+                return;
+            }
+            
+            // PHASE 2 : Extraction template
+            StatusTextBlock.Text = "⏳ Phase 2/3 : Extraction template...";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
+            
+            var (templateSuccess, template, name, variables, templateError) = 
+                await _templateExtractor.ExtractTemplateFromExample(exampleLetter);
+            
+            if (!templateSuccess)
+            {
+                MessageBox.Show($"Erreur Phase 2 :\n\n{templateError}", "Erreur", 
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+                StatusTextBlock.Text = $"❌ Erreur template: {templateError}";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+                return;
+            }
+            
+            // PHASE 3 : Analyse structurelle
+            StatusTextBlock.Text = "⏳ Phase 3/3 : Analyse structurelle...";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Blue);
+            
+            var (structureSuccess, sections, structureError) = 
+                await _templateExtractor.AnalyzeTemplateStructure(template);
+            
+            if (!structureSuccess)
+            {
+                MessageBox.Show($"Erreur Phase 3 :\n\n{structureError}", "Erreur", 
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+                StatusTextBlock.Text = $"❌ Erreur structure: {structureError}";
+                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
+                return;
+            }
+            
+            // FUSION : Combiner les résultats
+            semantic.Sections = sections;
+            
+            // Créer le MCC complet
+            var mcc = new MCCModel
+            {
+                Id = Guid.NewGuid().ToString("N").Substring(0, 16),
+                Name = name,
+                Version = 1,
+                Created = DateTime.Now,
+                LastModified = DateTime.Now,
+                Semantic = semantic,
+                TemplateMarkdown = template,
+                PromptTemplate = "",
+                Keywords = semantic.ClinicalKeywords ?? new List<string>(),
+                Status = MCCStatus.Active,
+                UsageCount = 0,
+                AverageRating = 0.0,
+                TotalRatings = 0
+            };
+            
+            if (mcc != null)
             {
                 // Stocker le MCC complet (avec analyse sémantique)
                 _currentExtractedTemplate = mcc.TemplateMarkdown;
@@ -930,7 +999,8 @@ public partial class MainWindow : Window
                     // Structure détectée (ItemsControl avec liste à puces)
                     if (mcc.Semantic.Sections != null && mcc.Semantic.Sections.Count > 0)
                     {
-                        SemanticStructureList.ItemsSource = mcc.Semantic.Sections;
+                        // CORRECTION: Convertir Dictionary en List<KeyValuePair> pour éviter l'erreur de binding TwoWay
+                        SemanticStructureList.ItemsSource = mcc.Semantic.Sections.ToList();
                     }
                     else
                     {
@@ -956,12 +1026,6 @@ public partial class MainWindow : Window
                 
                 StatusTextBlock.Text = "✅ MCC extrait avec analyse sémantique complète";
                 StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
-            }
-            else
-            {
-                MessageBox.Show($"Erreur lors de l'extraction :\n\n{error}", "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
-                StatusTextBlock.Text = $"❌ {error}";
-                StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
             }
         }
         catch (Exception ex)
