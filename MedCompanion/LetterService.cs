@@ -1066,6 +1066,179 @@ FORMAT ATTENDU :
                 return (false, string.Empty, $"Erreur lors de la génération: {ex.Message}");
             }
         }
+        
+        /// <summary>
+        /// Génère un courrier à partir d'un template MCC avec analyse sémantique
+        /// </summary>
+        public async Task<(bool success, string markdown, string error)> GenerateLetterFromMCCAsync(
+            string nomComplet,
+            MCCModel mcc)
+        {
+            try
+            {
+                // Construire le contexte enrichi du patient
+                var (hasContext, contextText, contextInfo) = _contextLoader.GetContextBundle(nomComplet, null);
+                
+                // Récupérer les métadonnées pour injecter l'âge calculé
+                var patientDir = _storageService.GetPatientDirectory(nomComplet);
+                var patientJsonPath = Path.Combine(patientDir, "patient.json");
+                PatientMetadata? metadata = null;
+                
+                if (File.Exists(patientJsonPath))
+                {
+                    try
+                    {
+                        var json = File.ReadAllText(patientJsonPath);
+                        metadata = System.Text.Json.JsonSerializer.Deserialize<PatientMetadata>(json);
+                    }
+                    catch { }
+                }
+                
+                // Enrichir le contexte avec les infos patient calculées (âge, etc.)
+                var enrichedContext = new StringBuilder();
+                if (metadata != null)
+                {
+                    enrichedContext.AppendLine("INFORMATIONS PATIENT");
+                    enrichedContext.AppendLine("----");
+                    enrichedContext.AppendLine($"- Nom complet : {metadata.NomComplet}");
+                    
+                    if (metadata.Age.HasValue)
+                    {
+                        enrichedContext.AppendLine($"- Âge actuel : {metadata.Age} ans");
+                    }
+                    
+                    if (!string.IsNullOrEmpty(metadata.DobFormatted))
+                    {
+                        enrichedContext.AppendLine($"- Date de naissance : {metadata.DobFormatted}");
+                    }
+                    
+                    if (!string.IsNullOrEmpty(metadata.Sexe))
+                    {
+                        enrichedContext.AppendLine($"- Sexe : {metadata.Sexe}");
+                    }
+                    
+                    if (!string.IsNullOrEmpty(metadata.Ecole))
+                    {
+                        enrichedContext.AppendLine($"- École : {metadata.Ecole}");
+                    }
+                    
+                    if (!string.IsNullOrEmpty(metadata.Classe))
+                    {
+                        enrichedContext.AppendLine($"- Classe : {metadata.Classe}");
+                    }
+                    enrichedContext.AppendLine();
+                }
+                
+                // Ajouter le contexte des notes si disponible
+                if (hasContext)
+                {
+                    enrichedContext.AppendLine("NOTES CLINIQUES RÉCENTES");
+                    enrichedContext.AppendLine("----");
+                    enrichedContext.AppendLine(contextText);
+                    enrichedContext.AppendLine();
+                }
+                
+                var medecin = _settings.Medecin;
+                
+                // Construire les métadonnées sémantiques pour le prompt
+                var semanticInfo = new StringBuilder();
+                if (mcc.Semantic != null)
+                {
+                    semanticInfo.AppendLine("ANALYSE SÉMANTIQUE DU TEMPLATE");
+                    semanticInfo.AppendLine("----");
+                    semanticInfo.AppendLine($"- Type de document : {mcc.Semantic.DocType ?? "Non spécifié"}");
+                    semanticInfo.AppendLine($"- Audience cible : {mcc.Semantic.Audience ?? "Non spécifiée"}");
+                    semanticInfo.AppendLine($"- Ton requis : {mcc.Semantic.Tone ?? "Non spécifié"}");
+                    semanticInfo.AppendLine($"- Tranche d'âge : {mcc.Semantic.AgeGroup ?? "Non spécifiée"}");
+                    
+                    if (mcc.Semantic.ClinicalKeywords != null && mcc.Semantic.ClinicalKeywords.Any())
+                    {
+                        semanticInfo.AppendLine($"- Mots-clés cliniques : {string.Join(", ", mcc.Semantic.ClinicalKeywords)}");
+                    }
+                    
+                    if (mcc.Semantic.Sections != null && mcc.Semantic.Sections.Any())
+                    {
+                        semanticInfo.AppendLine("- Structure attendue :");
+                        foreach (var section in mcc.Semantic.Sections)
+                        {
+                            semanticInfo.AppendLine($"  • {section.Key}");
+                        }
+                    }
+                    semanticInfo.AppendLine();
+                }
+                
+                // Récupérer le prompt système depuis la configuration
+                var systemPromptTemplate = _promptConfig.GetActivePrompt("system_global");
+                var systemPrompt = systemPromptTemplate.Replace("{{Medecin}}", medecin);
+                
+                // Construire le prompt enrichi avec toutes les métadonnées MCC
+                var userPrompt = $@"CONTEXTE PATIENT
+----
+{enrichedContext}
+
+{semanticInfo}
+
+TEMPLATE MCC : {mcc.Name}
+----
+{mcc.TemplateMarkdown}
+
+🚨 RÈGLE ABSOLUE - GESTION DES VARIABLES {{{{Variable}}}} 🚨
+----
+Pour CHAQUE variable {{{{Variable}}}} du template :
+
+✅ SI l'information EST dans le contexte patient → Remplace par la valeur EXACTE
+❌ SI l'information N'EST PAS dans le contexte → GARDE le placeholder {{{{Variable}}}} INTACT
+
+EXEMPLES CONCRETS :
+- {{{{Nom_Prenom}}}} → TOUJOURS disponible dans contexte → Remplacer
+- {{{{Age}}}} → TOUJOURS disponible dans contexte → Remplacer  
+- {{{{Ecole}}}} → SI présent dans contexte → Remplacer, SINON garder {{{{Ecole}}}}
+- {{{{Etablissement}}}} → SI présent dans contexte → Remplacer, SINON garder {{{{Etablissement}}}}
+- {{{{Destinataire}}}} → Presque JAMAIS dans contexte → GARDER {{{{Destinataire}}}}
+- {{{{Specialite}}}} → Presque JAMAIS dans contexte → GARDER {{{{Specialite}}}}
+
+⛔ INTERDICTIONS ABSOLUES :
+- NE JAMAIS remplacer par [Variable entre crochets]
+- NE JAMAIS remplacer par ""Non spécifié"" ou ""Non renseigné""
+- NE JAMAIS inventer une information manquante
+- NE JAMAIS laisser une description vague
+
+FORMAT OBLIGATOIRE pour variables manquantes : {{{{Variable}}}} (doubles accolades)
+
+CONSIGNE PRINCIPALE
+----
+Adapte ce template MCC en respectant :
+
+1. **Ton et style** : {mcc.Semantic?.Tone ?? "professionnel"}
+2. **Audience** : {mcc.Semantic?.Audience ?? "le destinataire"}  
+3. **Structure** : Conserve la structure du template MCC
+4. **Variables** : Applique la règle ABSOLUE ci-dessus pour CHAQUE {{{{Variable}}}}
+5. **Concision** : 12-15 lignes maximum, évite la redondance
+
+RÈGLES DE FORMATAGE :
+- Format Markdown avec titre # Objet : [titre]
+- NE PAS inclure d'en-tête, date, signature (gérés automatiquement)
+- Respecte les mots-clés cliniques : {string.Join(", ", mcc.Semantic?.ClinicalKeywords ?? new List<string>())}
+- Adapte l'âge du patient ({metadata?.Age ?? 0} ans) au template
+
+⚠️ IMPORTANT : Respecte le TON et la STRUCTURE du MCC original !";
+
+                var (success, result) = await _openAIService.ChatAvecContexteAsync(string.Empty, userPrompt, null, systemPrompt);
+
+                if (success)
+                {
+                    return (true, result, string.Empty);
+                }
+                else
+                {
+                    return (false, string.Empty, result);
+                }
+            }
+            catch (Exception ex)
+            {
+                return (false, string.Empty, $"Erreur lors de la génération depuis MCC: {ex.Message}");
+            }
+        }
 
         /// <summary>
         /// Sauvegarde un brouillon de courrier

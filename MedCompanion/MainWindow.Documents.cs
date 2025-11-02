@@ -563,6 +563,8 @@ public partial class MainWindow : Window
             
             // Vider la zone d'édition
             LetterEditText.Document = new FlowDocument();
+            
+            // CORRECTION BUG: Réinitialiser pour éviter d'écraser le prochain courrier
             _currentEditingFilePath = null;
         }
         catch (Exception ex)
@@ -969,9 +971,10 @@ public partial class MainWindow : Window
             
             if (mcc != null)
             {
-                // Stocker le MCC complet (avec analyse sémantique)
+                // ✅ CORRECTION : Stocker le MCC complet pour sauvegarde ultérieure
+                _currentAnalyzedMCC = mcc;
                 _currentExtractedTemplate = mcc.TemplateMarkdown;
-                _currentExtractedVariables = mcc.Keywords; // 🔧 CORRECTION : Keywords au lieu de Variables
+                _currentExtractedVariables = mcc.Keywords;
                 
                 // ===== COLONNE GAUCHE : Template =====
                 TemplateNameTextBox.Text = mcc.Name;
@@ -1044,36 +1047,39 @@ public partial class MainWindow : Window
     {
         var templateName = TemplateNameTextBox.Text.Trim();
         
-        if (string.IsNullOrEmpty(templateName) || string.IsNullOrEmpty(_currentExtractedTemplate))
+        if (string.IsNullOrEmpty(templateName) || _currentAnalyzedMCC == null)
         {
             MessageBox.Show("Veuillez analyser un courrier d'abord.", "Information", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         
-        var (success, message, templateId) = _templateManager.AddTemplate(
-            templateName,
-            _currentExtractedTemplate,
-            _currentExtractedVariables
-        );
+        // ✅ CORRECTION : Mettre à jour le nom du MCC avec celui saisi par l'utilisateur
+        _currentAnalyzedMCC.Name = templateName;
+        
+        // ✅ CORRECTION : Sauvegarder avec le système MCCLibrary (préserve l'analyse sémantique)
+        var (success, message) = _mccLibrary.AddMCC(_currentAnalyzedMCC);
         
         if (success)
         {
             // Réinitialiser
             ExampleLetterTextBox.Text = string.Empty;
             TemplateResultPanel.Visibility = Visibility.Collapsed;
+            _currentAnalyzedMCC = null;
             _currentExtractedTemplate = null;
             _currentExtractedVariables.Clear();
             
-            // Recharger les templates
+            // Recharger les templates (inclut maintenant les MCC)
             LoadCustomTemplates();
             
             MessageBox.Show($"✅ {message}", "Succès", MessageBoxButton.OK, MessageBoxImage.Information);
-            StatusTextBlock.Text = "✅ Template sauvegardé";
+            StatusTextBlock.Text = "✅ MCC sauvegardé avec analyse sémantique complète";
             StatusTextBlock.Foreground = new SolidColorBrush(Colors.Green);
         }
         else
         {
             MessageBox.Show($"❌ {message}", "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+            StatusTextBlock.Text = $"❌ {message}";
+            StatusTextBlock.Foreground = new SolidColorBrush(Colors.Red);
         }
     }
     
